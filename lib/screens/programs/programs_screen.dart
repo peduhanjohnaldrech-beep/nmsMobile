@@ -153,6 +153,15 @@ class _DspTabState extends State<_DspTab> with AutomaticKeepAliveClientMixin {
     );
   }
 
+  void _showFillStubModal(BuildContext ctx, Map<String, dynamic> record, Map<String, dynamic> enrollment) {
+    showModalBottomSheet(
+      context: ctx,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _FillStubModal(record: record, enrollment: enrollment, onSaved: _load),
+    );
+  }
+
   Color _statusColor(String s) => switch (s) {
     'Active'    => Colors.blue.shade700,
     'Completed' => Colors.green.shade700,
@@ -287,7 +296,12 @@ class _DspTabState extends State<_DspTab> with AutomaticKeepAliveClientMixin {
                                   const SizedBox(height: 6),
                                   const Divider(height: 1),
                                   const SizedBox(height: 4),
-                                  _MonitoringHistory(records: List<Map<String, dynamic>>.from(e['monitoring_records'] as List)),
+                                  _MonitoringHistory(
+                                    records: List<Map<String, dynamic>>.from(e['monitoring_records'] as List),
+                                    onFillStub: isActive
+                                        ? (record) => _showFillStubModal(context, record, e)
+                                        : null,
+                                  ),
                                 ],
                                 if (isActive) ...[
                                   const SizedBox(height: 8),
@@ -2318,10 +2332,147 @@ class _ModalSheet extends StatelessWidget {
   }
 }
 
+// ─── Fill stub monitoring record (OPT Plus import) ───────
+class _FillStubModal extends StatefulWidget {
+  final Map<String, dynamic> record;
+  final Map<String, dynamic> enrollment;
+  final VoidCallback onSaved;
+  const _FillStubModal({required this.record, required this.enrollment, required this.onSaved});
+  @override State<_FillStubModal> createState() => _FillStubModalState();
+}
+
+class _FillStubModalState extends State<_FillStubModal> {
+  final _api        = ApiService();
+  final _weightCtrl = TextEditingController();
+  final _muacCtrl   = TextEditingController();
+  final _heightCtrl = TextEditingController();
+  final _remarksCtrl = TextEditingController();
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _weightCtrl.dispose(); _muacCtrl.dispose();
+    _heightCtrl.dispose(); _remarksCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final weight = double.tryParse(_weightCtrl.text.trim());
+    final muac   = double.tryParse(_muacCtrl.text.trim());
+    if (weight == null || weight <= 0) {
+      _snack('Enter a valid weight'); return;
+    }
+    if (muac == null || muac <= 0) {
+      _snack('Enter a valid MUAC'); return;
+    }
+
+    setState(() => _saving = true);
+    final user = context.read<AuthProvider>().user;
+    final res  = await _api.updateDspMonitoring(
+      widget.record['id'] as int,
+      {
+        'weight_kg':    weight,
+        'muac_cm':      muac,
+        if (_heightCtrl.text.trim().isNotEmpty)
+          'height_cm':  double.tryParse(_heightCtrl.text.trim()),
+        if (_remarksCtrl.text.trim().isNotEmpty)
+          'remarks':    _remarksCtrl.text.trim(),
+        'monitored_by': user?.fullName,
+      },
+    );
+    if (!mounted) return;
+    setState(() => _saving = false);
+    Navigator.pop(context);
+    _snack(res['message'] as String? ?? (res['success'] == true ? 'Saved' : 'Failed'),
+        success: res['success'] == true);
+    if (res['success'] == true) widget.onSaved();
+  }
+
+  void _snack(String msg, {bool success = false}) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(msg),
+      backgroundColor: success ? Colors.green.shade700 : Colors.red.shade700,
+      behavior: SnackBarBehavior.floating,
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final e    = widget.enrollment;
+    final date = (widget.record['monitoring_date'] ?? '').toString().substring(0, 10);
+    return _ModalSheet(
+      title: 'Enter Measurements',
+      saving: _saving,
+      onSave: _save,
+      saveLabel: 'Save Measurements',
+      saveColor: Colors.amber.shade700,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: const Color(0xFF0D1E35),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Row(children: [
+            const Icon(Icons.child_care_rounded, size: 14, color: Color(0xFF82B1FF)),
+            const SizedBox(width: 8),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('${e['last_name']}, ${e['first_name']}',
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+              Text('Follow-up date: $date',
+                  style: const TextStyle(fontSize: 11, color: Color(0xFF8FA8BF))),
+            ])),
+          ]),
+        ),
+        const SizedBox(height: 14),
+        TextField(
+          controller: _weightCtrl,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          autofocus: true,
+          decoration: const InputDecoration(
+            labelText: 'Weight *', suffixText: 'kg', border: OutlineInputBorder(),
+            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          ),
+        ),
+        const SizedBox(height: 10),
+        TextField(
+          controller: _muacCtrl,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: const InputDecoration(
+            labelText: 'MUAC *', suffixText: 'cm', border: OutlineInputBorder(),
+            helperText: 'Mid-Upper Arm Circumference',
+            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          ),
+        ),
+        const SizedBox(height: 10),
+        TextField(
+          controller: _heightCtrl,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: const InputDecoration(
+            labelText: 'Height', suffixText: 'cm', border: OutlineInputBorder(),
+            helperText: 'Optional',
+            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          ),
+        ),
+        const SizedBox(height: 10),
+        TextField(
+          controller: _remarksCtrl,
+          maxLines: 2,
+          decoration: const InputDecoration(
+            labelText: 'Remarks', border: OutlineInputBorder(),
+            contentPadding: EdgeInsets.all(12),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 // ─── Monthly monitoring history (expandable) ─────────────
 class _MonitoringHistory extends StatefulWidget {
   final List<Map<String, dynamic>> records;
-  const _MonitoringHistory({required this.records});
+  final void Function(Map<String, dynamic>)? onFillStub;
+  const _MonitoringHistory({required this.records, this.onFillStub});
   @override State<_MonitoringHistory> createState() => _MonitoringHistoryState();
 }
 
@@ -2338,8 +2489,9 @@ class _MonitoringHistoryState extends State<_MonitoringHistory> {
 
   @override
   Widget build(BuildContext context) {
-    final count  = widget.records.length;
-    final latest = widget.records.last; // ASC order → last = most recent
+    final count   = widget.records.length;
+    final latest  = widget.records.last; // ASC order → last = most recent
+    final pending = widget.records.where((r) => r['weight_kg'] == null).length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -2355,6 +2507,19 @@ class _MonitoringHistoryState extends State<_MonitoringHistory> {
                 '$count monthly check${count > 1 ? 's' : ''}  •  latest: ${(latest['monitoring_date'] ?? '').toString().substring(0, 10)}',
                 style: TextStyle(fontSize: 11, color: Colors.blue.shade600, fontWeight: FontWeight.w600),
               ),
+              if (pending > 0) ...[
+                const SizedBox(width: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                  decoration: BoxDecoration(
+                    color: Colors.amber.shade700.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(4),
+                    border: Border.all(color: Colors.amber.shade700.withValues(alpha: 0.5)),
+                  ),
+                  child: Text('$pending pending',
+                      style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: Colors.amber.shade700)),
+                ),
+              ],
               const Spacer(),
               Icon(_expanded ? Icons.expand_less_rounded : Icons.expand_more_rounded,
                   size: 14, color: Colors.blue.shade400),
@@ -2364,6 +2529,7 @@ class _MonitoringHistoryState extends State<_MonitoringHistory> {
         if (_expanded) ...[
           const SizedBox(height: 4),
           ...widget.records.reversed.map((r) {
+            final isStub = r['weight_kg'] == null;
             final status = r['nutritional_status']?.toString();
             return Padding(
               padding: const EdgeInsets.only(left: 8, bottom: 4),
@@ -2373,25 +2539,54 @@ class _MonitoringHistoryState extends State<_MonitoringHistory> {
                   style: const TextStyle(fontSize: 11, color: Color(0xFF607896), fontFamily: 'monospace'),
                 ),
                 const SizedBox(width: 8),
-                Text('${r['weight_kg']} kg',
-                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
-                if (r['muac_cm'] != null) ...[
-                  const SizedBox(width: 6),
-                  Text('MUAC ${r['muac_cm']}',
-                      style: const TextStyle(fontSize: 11, color: Color(0xFF90A4B8))),
-                ],
-                if (status != null) ...[
-                  const Spacer(),
+                if (isStub) ...[
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                     decoration: BoxDecoration(
-                      color: _statusColor(status).withValues(alpha: 0.12),
+                      color: Colors.amber.shade700.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(4),
                     ),
-                    child: Text(status,
-                        style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700,
-                            color: _statusColor(status))),
+                    child: Text('OPT+',
+                        style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: Colors.amber.shade700)),
                   ),
+                  const Spacer(),
+                  if (widget.onFillStub != null)
+                    GestureDetector(
+                      onTap: () => widget.onFillStub!(r),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: Colors.amber.shade700,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                          Icon(Icons.edit_rounded, size: 10, color: Colors.white),
+                          SizedBox(width: 3),
+                          Text('Enter', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: Colors.white)),
+                        ]),
+                      ),
+                    ),
+                ] else ...[
+                  Text('${r['weight_kg']} kg',
+                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                  if (r['muac_cm'] != null) ...[
+                    const SizedBox(width: 6),
+                    Text('MUAC ${r['muac_cm']}',
+                        style: const TextStyle(fontSize: 11, color: Color(0xFF90A4B8))),
+                  ],
+                  if (status != null) ...[
+                    const Spacer(),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                      decoration: BoxDecoration(
+                        color: _statusColor(status).withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(status,
+                          style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700,
+                              color: _statusColor(status))),
+                    ),
+                  ],
                 ],
               ]),
             );
