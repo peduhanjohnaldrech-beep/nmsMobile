@@ -127,9 +127,11 @@ class _AssessmentFormScreenState extends State<AssessmentFormScreen> {
     final data = {
       'beneficiary_id':  _selectedBene!.id,
       'assessment_date': DateFormat('yyyy-MM-dd').format(_date),
-      'weight_kg': double.tryParse(_weightCtrl.text.trim()) ?? 0,
-      'height_cm': double.tryParse(_heightCtrl.text.trim()) ?? 0,
-      'muac_cm':   double.tryParse(_muacCtrl.text.trim()) ?? 0,
+      'weight_kg': double.parse(_weightCtrl.text.trim()),
+      if (_heightCtrl.text.trim().isNotEmpty)
+        'height_cm': double.parse(_heightCtrl.text.trim()),
+      if (_muacCtrl.text.trim().isNotEmpty)
+        'muac_cm': double.parse(_muacCtrl.text.trim()),
       'period':          _period,
       'assessment_year': _year,
       'assessed_by':     context.read<AuthProvider>().user?.fullName,
@@ -452,7 +454,13 @@ class _AssessmentFormScreenState extends State<AssessmentFormScreen> {
       controller:  ctrl,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       decoration: InputDecoration(
-        labelText:  required ? '$label *' : label,
+        label: Text.rich(TextSpan(
+          text: label,
+          children: [
+            if (required)
+              const TextSpan(text: ' *', style: TextStyle(color: Colors.red)),
+          ],
+        )),
         hintText:   hintText,
         helperText: helperText,
         prefixIcon: Icon(icon, size: 20),

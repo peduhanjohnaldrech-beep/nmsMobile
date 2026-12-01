@@ -2429,19 +2429,21 @@ class _FillStubModalState extends State<_FillStubModal> {
           controller: _weightCtrl,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           autofocus: true,
-          decoration: const InputDecoration(
-            labelText: 'Weight *', suffixText: 'kg', border: OutlineInputBorder(),
-            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          decoration: InputDecoration(
+            label: const Text.rich(TextSpan(text: 'Weight', children: [TextSpan(text: ' *', style: TextStyle(color: Colors.red))])),
+            suffixText: 'kg', border: const OutlineInputBorder(),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
           ),
         ),
         const SizedBox(height: 10),
         TextField(
           controller: _muacCtrl,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: const InputDecoration(
-            labelText: 'MUAC *', suffixText: 'cm', border: OutlineInputBorder(),
+          decoration: InputDecoration(
+            label: const Text.rich(TextSpan(text: 'MUAC', children: [TextSpan(text: ' *', style: TextStyle(color: Colors.red))])),
+            suffixText: 'cm', border: const OutlineInputBorder(),
             helperText: 'Mid-Upper Arm Circumference',
-            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
           ),
         ),
         const SizedBox(height: 10),

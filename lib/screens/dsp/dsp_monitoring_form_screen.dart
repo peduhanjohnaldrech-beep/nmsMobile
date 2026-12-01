@@ -302,7 +302,13 @@ class _MeasurementField extends StatelessWidget {
       controller:   ctrl,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       decoration: InputDecoration(
-        labelText:  required ? '$label *' : label,
+        label: Text.rich(TextSpan(
+          text: label,
+          children: [
+            if (required)
+              const TextSpan(text: ' *', style: TextStyle(color: Colors.red)),
+          ],
+        )),
         hintText:   hint,
         helperText: helper,
         prefixIcon: Icon(icon, size: 20),

@@ -705,7 +705,13 @@ class _BeneficiaryFormScreenState extends State<BeneficiaryFormScreen> {
         maxLines:    maxLines,
         textCapitalization: TextCapitalization.words,
         decoration: InputDecoration(
-          labelText: required ? '$label *' : label,
+          label: Text.rich(TextSpan(
+            text: label,
+            children: [
+              if (required)
+                const TextSpan(text: ' *', style: TextStyle(color: Colors.red)),
+            ],
+          )),
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
           contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         ),

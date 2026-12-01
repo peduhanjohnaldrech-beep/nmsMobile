@@ -122,7 +122,7 @@ class _State extends State<UserManagementScreen> {
                   children: [
                     if (user == null) ...[
                       TextField(controller: usernameCtrl,
-                          decoration: const InputDecoration(labelText: 'Username *', border: OutlineInputBorder())),
+                          decoration: const InputDecoration(label: Text.rich(TextSpan(text: 'Username', children: [TextSpan(text: ' *', style: TextStyle(color: Colors.red))])), border: OutlineInputBorder())),
                       const SizedBox(height: 8),
                     ],
                     TextField(controller: fullNameCtrl,
@@ -131,7 +131,9 @@ class _State extends State<UserManagementScreen> {
                     TextField(
                       controller: passwordCtrl,
                       decoration: InputDecoration(
-                        labelText: user == null ? 'Password *' : 'New Password (leave blank to keep)',
+                        label: user == null
+                            ? const Text.rich(TextSpan(text: 'Password', children: [TextSpan(text: ' *', style: TextStyle(color: Colors.red))]))
+                            : const Text('New Password (leave blank to keep)'),
                         border: const OutlineInputBorder(),
                       ),
                       obscureText: true,
@@ -150,7 +152,9 @@ class _State extends State<UserManagementScreen> {
                       value: barangayCtrl.text.isNotEmpty && kBarangays.contains(barangayCtrl.text)
                           ? barangayCtrl.text : null,
                       decoration: InputDecoration(
-                        labelText: _scopedRoles.contains(role) ? 'Barangay *' : 'Barangay',
+                        label: _scopedRoles.contains(role)
+                            ? const Text.rich(TextSpan(text: 'Barangay', children: [TextSpan(text: ' *', style: TextStyle(color: Colors.red))]))
+                            : const Text('Barangay'),
                         border: const OutlineInputBorder(),
                         suffixIcon: _scopedRoles.contains(role)
                             ? const Icon(Icons.location_on, color: Colors.orange)

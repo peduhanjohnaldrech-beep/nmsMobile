@@ -76,12 +76,12 @@ class _State extends State<ProgramManagerScreen> {
               children: [
                 if (prog == null) ...[
                   TextField(controller: codeCtrl,
-                      decoration: const InputDecoration(labelText: 'Code * (e.g. IRON)', border: OutlineInputBorder()),
+                      decoration: const InputDecoration(label: Text.rich(TextSpan(text: 'Code (e.g. IRON)', children: [TextSpan(text: ' *', style: TextStyle(color: Colors.red))])), border: OutlineInputBorder()),
                       textCapitalization: TextCapitalization.characters),
                   const SizedBox(height: 8),
                 ],
                 TextField(controller: nameCtrl,
-                    decoration: const InputDecoration(labelText: 'Name *', border: OutlineInputBorder())),
+                    decoration: const InputDecoration(label: Text.rich(TextSpan(text: 'Name', children: [TextSpan(text: ' *', style: TextStyle(color: Colors.red))])), border: OutlineInputBorder())),
                 const SizedBox(height: 8),
                 TextField(controller: descCtrl,
                     decoration: const InputDecoration(labelText: 'Description', border: OutlineInputBorder()),

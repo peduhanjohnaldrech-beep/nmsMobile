@@ -84,7 +84,7 @@ class _State extends State<ValidationQueueScreen> {
           TextField(
             controller: noteCtrl,
             decoration: InputDecoration(
-              labelText: 'Note to BHW *',
+              label: const Text.rich(TextSpan(text: 'Note to BHW', children: [TextSpan(text: ' *', style: TextStyle(color: Colors.red))])),
               hintText: 'e.g. Date of birth does not match health card',
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
               contentPadding: const EdgeInsets.all(12),

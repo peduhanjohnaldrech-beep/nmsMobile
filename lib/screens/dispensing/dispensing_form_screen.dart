@@ -198,7 +198,7 @@ class _DispensingFormScreenState extends State<DispensingFormScreen> {
             Expanded(
               child: TextFormField(
                 controller: _qtyCtrl,
-                decoration: const InputDecoration(labelText: 'Quantity *', border: OutlineInputBorder()),
+                decoration: const InputDecoration(label: Text.rich(TextSpan(text: 'Quantity', children: [TextSpan(text: ' *', style: TextStyle(color: Colors.red))])), border: OutlineInputBorder()),
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 validator: (v) {
                   if (v == null || v.trim().isEmpty) return 'Required';
@@ -226,7 +226,7 @@ class _DispensingFormScreenState extends State<DispensingFormScreen> {
             controller: _dateCtrl,
             readOnly: true,
             decoration: const InputDecoration(
-              labelText: 'Date Dispensed *',
+              label: Text.rich(TextSpan(text: 'Date Dispensed', children: [TextSpan(text: ' *', style: TextStyle(color: Colors.red))])),
               border: OutlineInputBorder(),
               suffixIcon: Icon(Icons.calendar_today_outlined),
             ),
