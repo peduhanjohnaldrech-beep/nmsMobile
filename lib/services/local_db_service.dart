@@ -24,9 +24,19 @@ class LocalDbService {
     final dbPath = await getDatabasesPath();
     final path   = join(dbPath, 'nms_offline.db');
 
-    // Retrieve or generate an encryption key stored in secure storage
+    // Retrieve or generate an encryption key stored in secure storage.
+    // If the Android keystore is invalidated (e.g. after reinstall or screen-lock
+    // change), the read throws PlatformException(BAD_DECRYPT). In that case we
+    // wipe all secure storage and generate a fresh key — the local DB is a sync
+    // cache so it will be repopulated on the next server sync.
     const storage = FlutterSecureStorage();
-    var dbKey = await storage.read(key: 'nms_db_key');
+    String? dbKey;
+    try {
+      dbKey = await storage.read(key: 'nms_db_key');
+    } catch (_) {
+      await storage.deleteAll();
+      dbKey = null;
+    }
     if (dbKey == null) {
       final rng = Random.secure();
       dbKey = List.generate(32, (_) => rng.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
