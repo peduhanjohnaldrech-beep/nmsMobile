@@ -55,42 +55,169 @@ class _State extends State<BeneficiaryFollowupScreen> {
     });
   }
 
-  String? _dspOverdueStatus(Map<String, dynamic> b) {
-    if ((b['is_dsp'] as int? ?? 0) != 1) return null;
-    final days = b['days_since_assessment'];
-    if (days == null) {
-      final enrolled = b['dsp_enrollment_date'] as String?;
-      if (enrolled == null) return 'overdue';
-      final enrollDate = DateTime.tryParse(enrolled);
-      if (enrollDate == null) return null;
-      final d = DateTime.now().difference(enrollDate).inDays;
-      return d >= 30 ? 'overdue' : d >= 25 ? 'due_soon' : null;
-    }
-    final d = int.tryParse(days.toString()) ?? 0;
-    return d >= 30 ? 'overdue' : d >= 25 ? 'due_soon' : null;
+  /// Days since pending_stub_date (how overdue the stub is)
+  int _stubOverdueDays(Map<String, dynamic> b) {
+    final dateStr = b['pending_stub_date'] as String?;
+    if (dateStr == null) return 0;
+    final d = DateTime.tryParse(dateStr);
+    if (d == null) return 0;
+    return DateTime.now().difference(d).inDays;
   }
 
   /// Returns the reason tags for why this beneficiary needs follow-up
   List<_ReasonTag> _reasons(Map<String, dynamic> b) {
-    final tags = <_ReasonTag>[];
-    final wfa  = b['nutritional_status'] as String? ?? '';
-    final wflh = b['wflh_status']        as String? ?? '';
-    if (wfa  == 'SUW') tags.add(const _ReasonTag('SUW', Colors.red));
-    if (wfa  == 'UW')  tags.add(const _ReasonTag('Underweight', Colors.orange));
+    final tags  = <_ReasonTag>[];
+    final wfa   = b['nutritional_status'] as String? ?? '';
+    final wflh  = b['wflh_status']        as String? ?? '';
+    final count = int.tryParse(b['pending_stub_count']?.toString() ?? '0') ?? 0;
+
+    if (wfa  == 'SUW') tags.add(const _ReasonTag('SUW',             Colors.red));
+    if (wfa  == 'UW')  tags.add(const _ReasonTag('Underweight',     Colors.orange));
     if (wflh == 'SW')  tags.add(const _ReasonTag('Severely Wasted', Colors.red));
-    if (wflh == 'MW')  tags.add(const _ReasonTag('Wasted', Colors.orange));
-    final dspStatus = _dspOverdueStatus(b);
-    if (dspStatus == 'overdue')   tags.add(const _ReasonTag('DSP Overdue', Colors.red));
-    else if (dspStatus == 'due_soon') tags.add(const _ReasonTag('DSP Due Soon', Colors.orange));
-    else if ((b['is_dsp'] as int? ?? 0) == 1) tags.add(_ReasonTag('DSP Active', Colors.blue[700]!));
+    if (wflh == 'MW')  tags.add(const _ReasonTag('Wasted',          Colors.orange));
+
+    if (count > 0) {
+      final overdue = _stubOverdueDays(b);
+      final label   = count == 1
+          ? '${count} visit pending'
+          : '${count} visits pending';
+      final color   = overdue >= 14 ? Colors.red : Colors.orange;
+      tags.add(_ReasonTag(label, color));
+    }
     return tags;
   }
 
   Color _cardBorderColor(Map<String, dynamic> b) {
     final reasons = _reasons(b);
-    if (reasons.any((r) => r.color == Colors.red)) return Colors.red;
+    if (reasons.any((r) => r.color == Colors.red))    return Colors.red;
     if (reasons.any((r) => r.color == Colors.orange)) return Colors.orange;
     return Colors.blue[700]!;
+  }
+
+  Future<void> _showFillModal(BuildContext ctx, Map<String, dynamic> b) async {
+    final stubId = b['pending_stub_id'];
+    if (stubId == null) return;
+
+    final weightCtrl = TextEditingController();
+    final muacCtrl   = TextEditingController();
+    final heightCtrl = TextEditingController();
+    bool saving = false;
+
+    await showModalBottomSheet(
+      context: ctx,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
+      builder: (sheetCtx) => StatefulBuilder(
+        builder: (sheetCtx, ss) => Padding(
+          padding: EdgeInsets.fromLTRB(
+            16, 16, 16, MediaQuery.of(sheetCtx).viewInsets.bottom + 24),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(
+              '${b['last_name']}, ${b['first_name']}',
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+            Text(
+              'Visit: ${b['pending_stub_date'] ?? ''}',
+              style: const TextStyle(color: Colors.grey, fontSize: 12)),
+            const SizedBox(height: 14),
+            TextField(
+              controller: weightCtrl,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              autofocus: true,
+              decoration: InputDecoration(
+                label: const Text.rich(TextSpan(text: 'Weight', children: [
+                  TextSpan(text: ' *', style: TextStyle(color: Colors.red)),
+                ])),
+                suffixText: 'kg',
+                border: const OutlineInputBorder(),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: muacCtrl,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: InputDecoration(
+                label: const Text.rich(TextSpan(text: 'MUAC', children: [
+                  TextSpan(text: ' *', style: TextStyle(color: Colors.red)),
+                ])),
+                suffixText: 'cm',
+                helperText: 'Mid-Upper Arm Circumference',
+                border: const OutlineInputBorder(),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: heightCtrl,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(
+                labelText: 'Height',
+                suffixText: 'cm',
+                helperText: 'Optional',
+                border: OutlineInputBorder(),
+                contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+              ),
+            ),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: saving ? null : () async {
+                  final w = double.tryParse(weightCtrl.text.trim());
+                  final m = double.tryParse(muacCtrl.text.trim());
+                  if (w == null || w <= 0) {
+                    ScaffoldMessenger.of(sheetCtx).showSnackBar(
+                      const SnackBar(content: Text('Enter a valid weight')));
+                    return;
+                  }
+                  if (m == null || m <= 0) {
+                    ScaffoldMessenger.of(sheetCtx).showSnackBar(
+                      const SnackBar(content: Text('Enter a valid MUAC')));
+                    return;
+                  }
+                  ss(() => saving = true);
+                  final payload = {
+                    'weight_kg': w,
+                    'muac_cm':   m,
+                    if (heightCtrl.text.trim().isNotEmpty)
+                      'height_cm': double.tryParse(heightCtrl.text.trim()),
+                  };
+                  try {
+                    final res = await _api.updateDspMonitoring(stubId as int, payload);
+                    if (!mounted) return;
+                    Navigator.of(sheetCtx).pop();
+                    if (res['success'] == true) {
+                      ScaffoldMessenger.of(ctx).showSnackBar(
+                        const SnackBar(content: Text('Measurements saved'), backgroundColor: Colors.green));
+                      _load();
+                    } else {
+                      ScaffoldMessenger.of(ctx).showSnackBar(
+                        SnackBar(content: Text(res['message'] ?? 'Failed'), backgroundColor: Colors.red));
+                    }
+                  } catch (e) {
+                    ss(() => saving = false);
+                    ScaffoldMessenger.of(sheetCtx).showSnackBar(
+                      SnackBar(content: Text(e.toString()), backgroundColor: Colors.red));
+                  }
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF1565C0),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                ),
+                child: saving
+                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                    : const Text('Save Measurements'),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+    weightCtrl.dispose();
+    muacCtrl.dispose();
+    heightCtrl.dispose();
   }
 
   String _age(String? dob) {
@@ -194,11 +321,14 @@ class _State extends State<BeneficiaryFollowupScreen> {
                         : ListView.builder(
                             padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
                             itemCount: _filtered.length,
-                            itemBuilder: (_, i) => _FollowupCard(
+                            itemBuilder: (ctx2, i) => _FollowupCard(
                               b:            _filtered[i],
                               reasons:      _reasons(_filtered[i]),
                               borderColor:  _cardBorderColor(_filtered[i]),
                               age:          _age(_filtered[i]['date_of_birth'] as String?),
+                              onFill: (int.tryParse(_filtered[i]['pending_stub_count']?.toString() ?? '0') ?? 0) > 0
+                                  ? () => _showFillModal(context, _filtered[i])
+                                  : null,
                               onTap: () async {
                                 final nav = Navigator.of(context);
                                 final res = await _api.getBeneficiary(_filtered[i]['id'] as int);
@@ -225,6 +355,7 @@ class _FollowupCard extends StatelessWidget {
   final Color                borderColor;
   final String               age;
   final VoidCallback         onTap;
+  final VoidCallback?        onFill;
 
   const _FollowupCard({
     required this.b,
@@ -232,14 +363,17 @@ class _FollowupCard extends StatelessWidget {
     required this.borderColor,
     required this.age,
     required this.onTap,
+    this.onFill,
   });
 
   @override
   Widget build(BuildContext context) {
-    final contact = b['contact_number'] as String?;
-    final weight  = b['weight_kg'];
-    final lastAss = b['assessment_date'] as String?;
-    final days    = b['days_since_assessment'];
+    final contact      = b['contact_number'] as String?;
+    final weight       = b['weight_kg'];
+    final lastAss      = b['assessment_date'] as String?;
+    final days         = b['days_since_assessment'];
+    final pendingDate  = b['pending_stub_date'] as String?;
+    final pendingCount = int.tryParse(b['pending_stub_count']?.toString() ?? '0') ?? 0;
 
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 5),
@@ -310,19 +444,45 @@ class _FollowupCard extends StatelessWidget {
                     const Icon(Icons.monitor_weight_outlined, size: 13, color: Colors.grey),
                     const SizedBox(width: 3),
                     Text(
-                      weight != null ? '${weight} kg' : 'No weight',
+                      weight != null ? '$weight kg' : 'No weight',
                       style: const TextStyle(fontSize: 12, color: Colors.grey),
                     ),
                     const SizedBox(width: 10),
                     const Icon(Icons.event_outlined, size: 13, color: Colors.grey),
                     const SizedBox(width: 3),
-                    Text(
+                    Expanded(child: Text(
                       lastAss != null
                           ? '$lastAss${days != null ? ' ($days days ago)' : ''}'
                           : 'Not yet assessed',
                       style: const TextStyle(fontSize: 12, color: Colors.grey),
-                    ),
+                      overflow: TextOverflow.ellipsis,
+                    )),
                   ]),
+                  // Pending DSP stub row
+                  if (pendingCount > 0) ...[
+                    const SizedBox(height: 6),
+                    Row(children: [
+                      Icon(Icons.pending_actions, size: 13, color: borderColor),
+                      const SizedBox(width: 3),
+                      Expanded(child: Text(
+                        'Next visit: $pendingDate'
+                        '${pendingCount > 1 ? '  (+${pendingCount - 1} more)' : ''}',
+                        style: TextStyle(fontSize: 12, color: borderColor, fontWeight: FontWeight.w500),
+                      )),
+                      if (onFill != null)
+                        GestureDetector(
+                          onTap: onFill,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF1565C0),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: const Text('Fill', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+                          ),
+                        ),
+                    ]),
+                  ],
                 ]),
               ),
             ),
@@ -330,14 +490,17 @@ class _FollowupCard extends StatelessWidget {
             Column(mainAxisAlignment: MainAxisAlignment.center, children: [
               if (contact != null)
                 IconButton(
-                  icon: const Icon(Icons.phone, color: Colors.green, size: 22),
+                  icon: const Icon(Icons.phone, color: Colors.green, size: 20),
                   tooltip: 'Call $contact',
                   onPressed: () async {
                     final uri = Uri(scheme: 'tel', path: contact);
                     if (await canLaunchUrl(uri)) launchUrl(uri);
                   },
                 ),
-              const Icon(Icons.chevron_right, color: Colors.grey),
+              const Padding(
+                padding: EdgeInsets.only(right: 4),
+                child: Icon(Icons.chevron_right, color: Colors.grey, size: 20),
+              ),
             ]),
           ]),
         ),
