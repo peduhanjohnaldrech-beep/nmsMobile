@@ -235,7 +235,8 @@ class _State extends State<BeneficiaryFollowupScreen> {
   Widget build(BuildContext context) {
     final suwCount  = _items.where((b) => b['nutritional_status'] == 'SUW').length;
     final uwCount   = _items.where((b) => b['nutritional_status'] == 'UW').length;
-    final dspOverdue = _items.where((b) => _dspOverdueStatus(b) == 'overdue').length;
+    final dspOverdue = _items.where((b) => _stubOverdueDays(b) >= 14 &&
+        (int.tryParse(b['pending_stub_count']?.toString() ?? '0') ?? 0) > 0).length;
 
     return Scaffold(
       appBar: AppBar(
