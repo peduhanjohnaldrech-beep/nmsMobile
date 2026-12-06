@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../config/app_config.dart';
@@ -25,7 +26,14 @@ class ApiService {
   // -------------------------------------------------------
 
   Future<String?> getToken() async {
-    _token ??= await _storage.read(key: AppConfig.tokenKey);
+    if (_token != null) return _token;
+    try {
+      _token = await _storage.read(key: AppConfig.tokenKey);
+    } on PlatformException {
+      // Keystore invalidated — wipe storage so the app can recover gracefully
+      try { await _storage.deleteAll(); } catch (_) {}
+      _token = null;
+    }
     return _token;
   }
 

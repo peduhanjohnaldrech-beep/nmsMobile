@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../config/app_config.dart';
 import '../models/user_model.dart';
@@ -32,15 +33,29 @@ class AuthProvider extends ChangeNotifier {
   // -------------------------------------------------------
 
   /// Called on app start — loads persisted token + user, then verifies with server.
+  /// Wipes all secure storage when Android keystore is invalidated (BAD_DECRYPT).
+  /// Called on any [PlatformException] from a storage read.
+  Future<void> _handleKeystoreInvalidation() async {
+    try {
+      await _storage.deleteAll();
+      await _api.clearToken();
+    } catch (_) {}
+  }
+
   Future<bool> tryAutoLogin() async {
     try {
-      final results = await Future.wait([
-        _storage.read(key: AppConfig.tokenKey),
-        _storage.read(key: AppConfig.userKey),
-      ]).timeout(const Duration(seconds: 5));
-
-      final token    = results[0];
-      final userJson = results[1];
+      String? token, userJson;
+      try {
+        final results = await Future.wait([
+          _storage.read(key: AppConfig.tokenKey),
+          _storage.read(key: AppConfig.userKey),
+        ]).timeout(const Duration(seconds: 5));
+        token    = results[0];
+        userJson = results[1];
+      } on PlatformException {
+        await _handleKeystoreInvalidation();
+        return false;
+      }
 
       if (token == null || userJson == null) return false;
 
@@ -51,13 +66,10 @@ class AuthProvider extends ChangeNotifier {
       try {
         final me = await _api.getMe().timeout(const Duration(seconds: 8));
         if (me['success'] == true) {
-          // Refresh user data from server
           final userData = me['data'] as Map<String, dynamic>;
           _user = UserModel.fromJson(userData);
           await _storage.write(key: AppConfig.userKey, value: jsonEncode(_user!.toJson()));
         }
-        // If success: false or server error, proceed with cached user.
-        // A genuine 401 will be caught by _decode() on the next real API call.
       } catch (_) {
         // Network error / offline — proceed with cached user
       }
@@ -109,8 +121,17 @@ class AuthProvider extends ChangeNotifier {
 
   Future<bool> _tryOfflineLogin(String username, String password) async {
     try {
-      final credsJson = await _storage.read(key: AppConfig.offlineCredsKey);
-      final userJson  = await _storage.read(key: AppConfig.userKey);
+      String? credsJson, userJson;
+      try {
+        credsJson = await _storage.read(key: AppConfig.offlineCredsKey);
+        userJson  = await _storage.read(key: AppConfig.userKey);
+      } on PlatformException {
+        await _handleKeystoreInvalidation();
+        _error   = 'Session data was lost (device security change). Please log in with internet.';
+        _loading = false;
+        notifyListeners();
+        return false;
+      }
       if (credsJson == null || userJson == null) {
         _error   = 'No internet connection. Please connect to log in for the first time.';
         _loading = false;
