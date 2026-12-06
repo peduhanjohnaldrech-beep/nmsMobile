@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../constants/barangays.dart';
 import '../../models/beneficiary_model.dart';
 import '../../services/api_service.dart';
 import '../../services/auth_provider.dart';
@@ -14,21 +15,29 @@ class BeneficiaryFollowupScreen extends StatefulWidget {
 class _State extends State<BeneficiaryFollowupScreen> {
   final _api        = ApiService();
   final _searchCtrl = TextEditingController();
-  List<dynamic> _items  = [];
+  List<dynamic> _items    = [];
   List<dynamic> _filtered = [];
-  bool   _loading = true;
+  bool    _loading  = true;
   String? _error;
-  int    _year    = DateTime.now().year;
+  int     _year     = DateTime.now().year;
+  String? _barangay;      // null = all (for admin/nutritionist)
+  bool    _isScoped = false; // true = BHW/BNS/midwife, barangay is locked
 
-  @override void initState() { super.initState(); _load(); }
-  @override void dispose()   { _searchCtrl.dispose(); super.dispose(); }
+  @override
+  void initState() {
+    super.initState();
+    final user = context.read<AuthProvider>().user;
+    _isScoped = user?.isScopedToBarangay ?? false;
+    _barangay = _isScoped ? user?.barangay : null;
+    _load();
+  }
+
+  @override void dispose() { _searchCtrl.dispose(); super.dispose(); }
 
   Future<void> _load() async {
     setState(() { _loading = true; _error = null; });
     try {
-      final user = context.read<AuthProvider>().user;
-      final brgy = user?.isScopedToBarangay == true ? user?.barangay : null;
-      final res  = await _api.getFollowupBeneficiaries(year: _year, barangay: brgy);
+      final res  = await _api.getFollowupBeneficiaries(year: _year, barangay: _barangay);
       if (res['success'] == true) {
         final items = List<dynamic>.from(res['data']['beneficiaries'] ?? []);
         setState(() {
@@ -261,7 +270,31 @@ class _State extends State<BeneficiaryFollowupScreen> {
           ),
         ],
       ),
-      body: _loading
+      body: Column(children: [
+        // ── Barangay filter (admin/nutritionist only) ─────────
+        if (!_isScoped) Container(
+          color: const Color(0xFF1565C0).withOpacity(0.06),
+          padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
+          child: Row(children: [
+            const Icon(Icons.location_on_outlined, size: 16, color: Colors.grey),
+            const SizedBox(width: 6),
+            Expanded(
+              child: DropdownButton<String?>(
+                value: _barangay,
+                isExpanded: true,
+                hint: const Text('All Barangays', style: TextStyle(fontSize: 13)),
+                isDense: true,
+                underline: const SizedBox(),
+                items: [
+                  const DropdownMenuItem<String?>(value: null, child: Text('All Barangays', style: TextStyle(fontSize: 13))),
+                  ...kBarangays.map((b) => DropdownMenuItem<String?>(value: b, child: Text(b, style: const TextStyle(fontSize: 13)))),
+                ],
+                onChanged: (v) { setState(() { _barangay = v; _searchCtrl.clear(); }); _load(); },
+              ),
+            ),
+          ]),
+        ),
+        Expanded(child: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
               ? Center(
@@ -344,6 +377,8 @@ class _State extends State<BeneficiaryFollowupScreen> {
                           ),
                   ),
                 ]),
+        ),   // closes Expanded (content area)
+      ]),    // closes outer Column (barangay filter + content)
     );
   }
 }

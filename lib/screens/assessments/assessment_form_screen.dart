@@ -46,27 +46,28 @@ class _AssessmentFormScreenState extends State<AssessmentFormScreen> {
 
   Future<void> _loadBeneficiaries() async {
     setState(() => _loadingBenes = true);
-    final user = context.read<AuthProvider>().user;
-    final brgy = user?.isScopedToBarangay == true ? user?.barangay : null;
+    try {
+      final user = context.read<AuthProvider>().user;
+      final brgy = user?.isScopedToBarangay == true ? user?.barangay : null;
 
-    List<BeneficiaryModel> items = [];
+      List<BeneficiaryModel> items = [];
 
-    if (kIsWeb) {
-      final result = await _api.getBeneficiaries(
-        barangay: brgy,
-        perPage:  999,
-      );
-      if (result['success'] == true) {
-        final data = result['data'] as Map<String, dynamic>;
-        final rows = List<Map<String, dynamic>>.from(data['beneficiaries'] ?? []);
+      if (kIsWeb) {
+        final result = await _api.getBeneficiaries(barangay: brgy, perPage: 999);
+        if (result['success'] == true) {
+          final rows = List<Map<String, dynamic>>.from(
+              (result['data'] as Map<String, dynamic>)['beneficiaries'] ?? []);
+          items = rows.map((r) => BeneficiaryModel.fromJson(r)).toList();
+        }
+      } else {
+        final rows = await _local.getBeneficiaries(barangay: brgy, perPage: 999);
         items = rows.map((r) => BeneficiaryModel.fromJson(r)).toList();
       }
-    } else {
-      final rows = await _local.getBeneficiaries(barangay: brgy, perPage: 999);
-      items = rows.map((r) => BeneficiaryModel.fromJson(r)).toList();
-    }
 
-    if (mounted) setState(() { _beneficiaries = items; _loadingBenes = false; });
+      if (mounted) setState(() { _beneficiaries = items; _loadingBenes = false; });
+    } catch (_) {
+      if (mounted) setState(() => _loadingBenes = false);
+    }
   }
 
   @override
