@@ -41,7 +41,8 @@ class _State extends State<ProgramManagerScreen> {
     final nameCtrl  = TextEditingController(text: prog?['name'] ?? '');
     final descCtrl  = TextEditingController(text: prog?['description'] ?? '');
     final orderCtrl = TextEditingController(text: prog?['sort_order']?.toString() ?? '0');
-    bool isActive   = (prog?['is_active'] ?? 1) == 1;
+    final _rawActive = prog?['is_active'];
+    bool isActive   = _rawActive == 1 || _rawActive == true;
 
     showModalBottomSheet(
       context: context,

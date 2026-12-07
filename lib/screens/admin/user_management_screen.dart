@@ -75,7 +75,8 @@ class _State extends State<UserManagementScreen> {
     final passwordCtrl = TextEditingController();
     final barangayCtrl = TextEditingController(text: user?['barangay'] ?? '');
     String role = user?['role'] ?? 'encoder';
-    bool isActive = (user?['is_active'] ?? 1) == 1;
+    final _rawActive = user?['is_active'];
+    bool isActive = _rawActive == 1 || _rawActive == true;
 
     // Load existing permissions
     Set<String> selectedPerms = {};

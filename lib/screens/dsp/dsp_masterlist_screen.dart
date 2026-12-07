@@ -100,7 +100,9 @@ class _DspMasterlistScreenState extends State<DspMasterlistScreen> {
                           final postW  = e['post_weight_kg'];
                           double? gain;
                           if (preW != null && postW != null) {
-                            gain = double.tryParse(postW.toString())! - double.tryParse(preW.toString())!;
+                            final post = double.tryParse(postW.toString());
+                            final pre  = double.tryParse(preW.toString());
+                            if (post != null && pre != null) gain = post - pre;
                           }
                           return Card(
                             margin: const EdgeInsets.only(bottom: 8),
