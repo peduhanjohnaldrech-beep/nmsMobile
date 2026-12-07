@@ -100,6 +100,26 @@ class _State extends State<ReportsFullScreen> with SingleTickerProviderStateMixi
     );
   }
 
+  Future<void> _exportEopt({bool region6 = false}) async {
+    final user = context.read<AuthProvider>().user;
+    final brgy = user?.isScopedToBarangay == true ? user?.barangay : null;
+    _showSnack('Preparing eOPT export…', Colors.blue.shade700);
+    final bytes = region6
+        ? await _api.downloadEoptRegion6Export(year: _year, period: _period.isEmpty ? null : _period, barangay: brgy)
+        : await _api.downloadEoptExport(year: _year, period: _period.isEmpty ? null : _period, barangay: brgy);
+    if (!mounted) return;
+    if (bytes == null) { _showSnack('eOPT export failed', Colors.red.shade700); return; }
+    final tmpDir  = await getTemporaryDirectory();
+    final label   = region6 ? 'eOPT_Region6' : 'eOPT';
+    final filename = '${label}_$_year.xlsx';
+    final file    = File('${tmpDir.path}/$filename');
+    await file.writeAsBytes(bytes);
+    await Share.shareXFiles(
+      [XFile(file.path, mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')],
+      subject: '$label Report $_year',
+    );
+  }
+
   void _showExportSheet(List<_ExportOption> options) {
     showModalBottomSheet(
       context: context,
@@ -199,6 +219,8 @@ class _State extends State<ReportsFullScreen> with SingleTickerProviderStateMixi
         const _ExportOption('opt', 'csv',   Icons.table_chart_outlined, Colors.green, 'OPT (CSV)', 'Opens in Excel/Sheets'),
         _ExportOption('opt', 'excel', Icons.description_outlined, Colors.green.shade700, 'OPT (Excel)', 'Formatted .xlsx file'),
       ]),
+      const SizedBox(height: 8),
+      _eoptExportBar(),
       const SizedBox(height: 12),
 
       _sectionTitle('OPT Summary — $_year${_period.isNotEmpty ? ' · $_period' : ''}'),
@@ -535,6 +557,28 @@ class _State extends State<ReportsFullScreen> with SingleTickerProviderStateMixi
   }
 
   // ── Shared helpers ────────────────────────────────────────────────────────────
+
+  Widget _eoptExportBar() => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+    decoration: BoxDecoration(color: Colors.orange.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(10), border: Border.all(color: Colors.orange.withValues(alpha: 0.3))),
+    child: Row(children: [
+      const Icon(Icons.assignment_outlined, color: Colors.orange, size: 18),
+      const SizedBox(width: 8),
+      const Expanded(child: Text('eOPT Export', style: TextStyle(color: _textMain, fontWeight: FontWeight.w600, fontSize: 13))),
+      TextButton.icon(
+        onPressed: () => _exportEopt(),
+        icon: const Icon(Icons.download_outlined, size: 14),
+        label: const Text('eOPT', style: TextStyle(fontSize: 12)),
+        style: TextButton.styleFrom(foregroundColor: Colors.orange, padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4)),
+      ),
+      TextButton.icon(
+        onPressed: () => _exportEopt(region6: true),
+        icon: const Icon(Icons.download_outlined, size: 14),
+        label: const Text('Region 6', style: TextStyle(fontSize: 12)),
+        style: TextButton.styleFrom(foregroundColor: Colors.deepOrange, padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4)),
+      ),
+    ]),
+  );
 
   Widget _exportBar(String title, List<_ExportOption> options) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),

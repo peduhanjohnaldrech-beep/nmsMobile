@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import '../../services/api_service.dart';
 import '../../services/auth_provider.dart';
 
 class OtpVerifyScreen extends StatefulWidget {
@@ -11,7 +12,9 @@ class OtpVerifyScreen extends StatefulWidget {
 }
 
 class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
-  final _codeCtrl = TextEditingController();
+  final _codeCtrl  = TextEditingController();
+  bool  _resending = false;
+  String? _resendMsg;
 
   @override
   void dispose() {
@@ -26,6 +29,20 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
     final success = await auth.verifyOtp(code);
     if (success && mounted) {
       Navigator.pushReplacementNamed(context, '/home');
+    }
+  }
+
+  Future<void> _resend() async {
+    final auth = context.read<AuthProvider>();
+    final token = auth.pendingOtpToken;
+    if (token == null) return;
+    setState(() { _resending = true; _resendMsg = null; });
+    final res = await ApiService().resendOtp(token);
+    if (mounted) {
+      setState(() {
+        _resending = false;
+        _resendMsg = res['success'] == true ? 'New OTP sent to your email.' : (res['message'] ?? 'Failed to resend.');
+      });
     }
   }
 
@@ -119,7 +136,23 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
                       ]),
                     ),
                   ],
-                  const SizedBox(height: 24),
+                  if (_resendMsg != null) ...[
+                    const SizedBox(height: 10),
+                    Text(_resendMsg!,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: _resendMsg!.contains('sent') ? const Color(0xFF69F0AE) : const Color(0xFFFF6B7A),
+                      )),
+                  ],
+                  const SizedBox(height: 10),
+                  TextButton(
+                    onPressed: (auth.loading || _resending) ? null : _resend,
+                    child: _resending
+                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF7B8FA6)))
+                        : const Text('Resend OTP', style: TextStyle(color: Color(0xFF7B8FA6), fontSize: 13)),
+                  ),
+                  const SizedBox(height: 10),
                   SizedBox(
                     height: 52,
                     child: ElevatedButton(

@@ -25,10 +25,12 @@ import 'screens/beneficiaries/beneficiary_trash_screen.dart';
 import 'screens/beneficiaries/beneficiary_followup_screen.dart';
 import 'screens/admin/user_management_screen.dart';
 import 'screens/admin/program_manager_screen.dart';
+import 'screens/admin/barangay_screen.dart';
 import 'screens/help/help_screen.dart';
 import 'screens/validation/validation_queue_screen.dart';
 import 'screens/validation/my_submissions_screen.dart';
 import 'screens/dsp/dsp_monitoring_form_screen.dart';
+import 'screens/dsp/dsp_masterlist_screen.dart';
 import 'models/beneficiary_model.dart';
 import 'services/api_service.dart';
 
@@ -150,6 +152,8 @@ class NmsApp extends StatelessWidget {
         '/programs':               (_) => const MainShell(initialIndex: 3),
         '/dispensing':             (_) => const DispensingScreen(),
         '/dispensing/create':      (_) => const DispensingFormScreen(),
+        '/barangays':              (_) => const BarangayScreen(),
+        '/programs/dsp/masterlist': (_) => const DspMasterlistScreen(),
         '/reports':                (_) => const MainShell(initialIndex: 4),
         '/reports/full':           (_) => const ReportsFullScreen(),
         '/activity':               (_) => const ActivityScreen(),
@@ -177,6 +181,11 @@ class NmsApp extends StatelessWidget {
             final bene = settings.arguments as BeneficiaryModel?;
             return MaterialPageRoute(
               builder: (_) => AssessmentFormScreen(beneficiary: bene),
+            );
+          case '/dispensing/edit':
+            final record = settings.arguments as Map<String, dynamic>?;
+            return MaterialPageRoute(
+              builder: (_) => DispensingFormScreen(existing: record),
             );
         }
         return null;
@@ -284,14 +293,14 @@ class _MainShellState extends State<MainShell> {
   bool _isOffline  = false;
   bool _autoSyncing = false;
 
-  // Pages shown in IndexedStack
-  static const _pages = [
-    HomeScreen(),
-    BeneficiaryListScreen(),
-    AssessmentListScreen(),
-    ProgramsScreen(),
-    ReportsScreen(),
-    _ProfilePage(),
+  // Pages shown in IndexedStack — NOT static/const so each MainShell owns its instances
+  final _pages = [
+    const HomeScreen(),
+    const BeneficiaryListScreen(),
+    const AssessmentListScreen(),
+    const ProgramsScreen(),
+    const ReportsScreen(),
+    const _ProfilePage(),
   ];
 
   static const _titles = [
@@ -698,6 +707,7 @@ class _NmsSidebarState extends State<_NmsSidebar> {
                       if (role == 'admin') ...[
                         _NavItemRoute(icon: Icons.manage_accounts_outlined, label: 'User Management', onTap: () { Navigator.pop(context); Navigator.pushNamed(context, '/users'); }),
                         _NavItemRoute(icon: Icons.grid_view_outlined, label: 'Program Manager', onTap: () { Navigator.pop(context); Navigator.pushNamed(context, '/programs-admin'); }),
+                        _NavItemRoute(icon: Icons.location_city_outlined, label: 'Barangay Management', onTap: () { Navigator.pop(context); Navigator.pushNamed(context, '/barangays'); }),
                       ],
                     ],
 

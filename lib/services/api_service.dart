@@ -98,6 +98,17 @@ class ApiService {
     }
   }
 
+  Future<Map<String, dynamic>> resendOtp(String otpToken) async {
+    final base = await _baseUrl();
+    final res = await http
+        .post(Uri.parse('$base/auth/resend-otp'),
+              headers: await _headers(auth: false),
+              body: jsonEncode({'otp_token': otpToken}))
+        .timeout(const Duration(seconds: 15));
+    try { return jsonDecode(res.body) as Map<String, dynamic>; }
+    catch (_) { return {'success': false, 'message': 'Server error'}; }
+  }
+
   Future<Map<String, dynamic>> verifyOtp(
       String otpToken, String otpCode, String deviceName) async {
     final base = await _baseUrl();
@@ -358,6 +369,24 @@ class ApiService {
     return _decode(res);
   }
 
+  Future<Map<String, dynamic>> createBarangay(String name) async {
+    final base = await _baseUrl();
+    final res = await _client.post(Uri.parse('$base/barangays'), headers: await _headers(), body: jsonEncode({'name': name})).timeout(const Duration(seconds: 15));
+    return _decode(res);
+  }
+
+  Future<Map<String, dynamic>> updateBarangay(int id, String name) async {
+    final base = await _baseUrl();
+    final res = await _client.put(Uri.parse('$base/barangays/$id'), headers: await _headers(), body: jsonEncode({'name': name})).timeout(const Duration(seconds: 15));
+    return _decode(res);
+  }
+
+  Future<Map<String, dynamic>> deleteBarangay(int id) async {
+    final base = await _baseUrl();
+    final res = await _client.delete(Uri.parse('$base/barangays/$id'), headers: await _headers()).timeout(const Duration(seconds: 15));
+    return _decode(res);
+  }
+
   // -------------------------------------------------------
   // STATS
   // -------------------------------------------------------
@@ -432,6 +461,32 @@ class ApiService {
     final base = await _baseUrl();
     final res = await _client.post(Uri.parse('$base/dispensing'), headers: await _headers(), body: jsonEncode(data)).timeout(const Duration(seconds: 15));
     return _decode(res);
+  }
+
+  Future<Map<String, dynamic>> updateDispensingRecord(int id, Map<String, dynamic> data) async {
+    final base = await _baseUrl();
+    final res = await _client.post(Uri.parse('$base/dispensing/$id/update'), headers: await _headers(), body: jsonEncode(data)).timeout(const Duration(seconds: 15));
+    return _decode(res);
+  }
+
+  Future<Map<String, dynamic>> deleteDispensingRecord(int id) async {
+    final base = await _baseUrl();
+    final res = await _client.delete(Uri.parse('$base/dispensing/$id'), headers: await _headers()).timeout(const Duration(seconds: 15));
+    return _decode(res);
+  }
+
+  Future<Uint8List?> downloadDispensingExport({int? year, String? program, String? barangay, String format = 'csv'}) async {
+    try {
+      final base   = await _baseUrl();
+      final params = <String, String>{'format': format};
+      if (year != null)     params['year']     = year.toString();
+      if (program != null)  params['program']  = program;
+      if (barangay != null) params['barangay'] = barangay;
+      final uri = Uri.parse('$base/dispensing/export').replace(queryParameters: params);
+      final res = await _client.get(uri, headers: await _headers()).timeout(const Duration(seconds: 60));
+      if (res.statusCode == 200) return res.bodyBytes;
+      return null;
+    } catch (_) { return null; }
   }
 
   // -------------------------------------------------------
@@ -568,6 +623,32 @@ class ApiService {
     if (status != null)   params['status']   = status;
     if (barangay != null) params['barangay'] = barangay;
     final res = await _client.get(Uri.parse('$base/programs/dsp').replace(queryParameters: params), headers: await _headers()).timeout(const Duration(seconds: 20));
+    return _decode(res);
+  }
+
+  Future<Map<String, dynamic>> getDspMasterlist({int? year, String? status, String? barangay}) async {
+    final base = await _baseUrl();
+    final params = <String, String>{};
+    if (year != null)     params['year']     = year.toString();
+    if (status != null)   params['status']   = status;
+    if (barangay != null) params['barangay'] = barangay;
+    final res = await _client.get(Uri.parse('$base/programs/dsp/masterlist').replace(queryParameters: params), headers: await _headers()).timeout(const Duration(seconds: 20));
+    return _decode(res);
+  }
+
+  Future<Map<String, dynamic>> dspEnrollAll() async {
+    final base = await _baseUrl();
+    final res = await _client.post(Uri.parse('$base/programs/dsp/enroll-all'), headers: await _headers()).timeout(const Duration(seconds: 30));
+    return _decode(res);
+  }
+
+  Future<Map<String, dynamic>> getOptProgram({int? year, String? period, String? barangay}) async {
+    final base = await _baseUrl();
+    final params = <String, String>{};
+    if (year != null)     params['year']     = year.toString();
+    if (period != null)   params['period']   = period;
+    if (barangay != null) params['barangay'] = barangay;
+    final res = await _client.get(Uri.parse('$base/programs/opt').replace(queryParameters: params), headers: await _headers()).timeout(const Duration(seconds: 20));
     return _decode(res);
   }
 
@@ -762,6 +843,34 @@ class ApiService {
     } catch (_) {
       return null;
     }
+  }
+
+  Future<Uint8List?> downloadEoptExport({int? year, String? period, String? barangay}) async {
+    try {
+      final base   = await _baseUrl();
+      final params = <String, String>{};
+      if (year != null)                       params['year']     = year.toString();
+      if (period != null && period.isNotEmpty) params['period']   = period;
+      if (barangay != null)                   params['barangay'] = barangay;
+      final uri = Uri.parse('$base/reports/export-eopt').replace(queryParameters: params);
+      final res = await _client.get(uri, headers: await _headers()).timeout(const Duration(seconds: 60));
+      if (res.statusCode == 200) return res.bodyBytes;
+      return null;
+    } catch (_) { return null; }
+  }
+
+  Future<Uint8List?> downloadEoptRegion6Export({int? year, String? period, String? barangay}) async {
+    try {
+      final base   = await _baseUrl();
+      final params = <String, String>{};
+      if (year != null)                       params['year']     = year.toString();
+      if (period != null && period.isNotEmpty) params['period']   = period;
+      if (barangay != null)                   params['barangay'] = barangay;
+      final uri = Uri.parse('$base/reports/export-eopt-region6').replace(queryParameters: params);
+      final res = await _client.get(uri, headers: await _headers()).timeout(const Duration(seconds: 60));
+      if (res.statusCode == 200) return res.bodyBytes;
+      return null;
+    } catch (_) { return null; }
   }
 
   // -------------------------------------------------------

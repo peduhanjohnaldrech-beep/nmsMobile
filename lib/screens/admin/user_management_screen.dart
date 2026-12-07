@@ -335,7 +335,7 @@ class _State extends State<UserManagementScreen> {
                       leading: CircleAvatar(
                         backgroundColor: _roleColor(role).withValues(alpha: 0.15),
                         child: Text(
-                          (u['full_name'] ?? '?').substring(0, 1).toUpperCase(),
+                          ((u['full_name']?.toString().isNotEmpty == true) ? u['full_name'].toString() : '?')[0].toUpperCase(),
                           style: TextStyle(
                               color: _roleColor(role), fontWeight: FontWeight.bold),
                         ),

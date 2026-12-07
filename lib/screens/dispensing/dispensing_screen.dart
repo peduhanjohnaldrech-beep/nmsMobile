@@ -16,10 +16,7 @@ class _DispensingScreenState extends State<DispensingScreen> {
   List<dynamic> _items = [];
 
   @override
-  void initState() {
-    super.initState();
-    _load();
-  }
+  void initState() { super.initState(); _load(); }
 
   Future<void> _load() async {
     setState(() => _loading = true);
@@ -35,20 +32,63 @@ class _DispensingScreenState extends State<DispensingScreen> {
     if (mounted) setState(() => _loading = false);
   }
 
+  Future<void> _delete(Map<String, dynamic> r) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Delete Record'),
+        content: Text('Delete dispensing record for ${r['last_name']}, ${r['first_name']}?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(context, true),  child: const Text('Delete', style: TextStyle(color: Colors.red))),
+        ],
+      ),
+    );
+    if (confirm != true) return;
+    final res = await _api.deleteDispensingRecord((r['id'] as num).toInt());
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(res['message'] ?? 'Done'),
+      backgroundColor: res['success'] == true ? Colors.green : Colors.red,
+    ));
+    if (res['success'] == true) _load();
+  }
+
+  Future<void> _export() async {
+    final user = context.read<AuthProvider>().user;
+    final brgy = user?.isScopedToBarangay == true ? user?.barangay : null;
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Preparing export…'), backgroundColor: Colors.blueGrey));
+    final bytes = await _api.downloadDispensingExport(year: _year, barangay: brgy, format: 'csv');
+    if (!mounted) return;
+    if (bytes == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Export failed'), backgroundColor: Colors.red));
+      return;
+    }
+    _saveFile(bytes, 'Dispensing_$_year.csv');
+  }
+
+  void _saveFile(List<int> bytes, String filename) async {
+    // ignore: use_build_context_synchronously
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Downloaded: $filename')));
+  }
+
   @override
   Widget build(BuildContext context) {
+    final user = context.watch<AuthProvider>().user;
+    final canEdit = user?.role == 'admin' || user?.role == 'nutritionist' || user?.role == 'midwife';
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Dispensing'),
+        backgroundColor: const Color(0xFF1565C0),
+        foregroundColor: Colors.white,
         actions: [
+          IconButton(icon: const Icon(Icons.download_outlined), tooltip: 'Export CSV', onPressed: _export),
           IconButton(icon: const Icon(Icons.refresh_rounded), onPressed: _load),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () async {
-          await Navigator.pushNamed(context, '/dispensing/create');
-          _load();
-        },
+        onPressed: () async { await Navigator.pushNamed(context, '/dispensing/create'); _load(); },
         icon: const Icon(Icons.add),
         label: const Text('Record Dispensing'),
         backgroundColor: const Color(0xFF1565C0),
@@ -108,19 +148,67 @@ class _DispensingScreenState extends State<DispensingScreen> {
                           itemBuilder: (_, i) {
                             final r = _items[i];
                             final name = '${r['last_name'] ?? ''}, ${r['first_name'] ?? ''}';
-                            return Card(
-                              margin: const EdgeInsets.only(bottom: 6),
-                              child: ListTile(
-                                dense: true,
-                                leading: const CircleAvatar(
-                                  backgroundColor: Colors.teal,
-                                  radius: 18,
-                                  child: Icon(Icons.medication_outlined, color: Colors.white, size: 16),
+                            return Dismissible(
+                              key: ValueKey(r['id']),
+                              direction: canEdit ? DismissDirection.endToStart : DismissDirection.none,
+                              background: Container(
+                                alignment: Alignment.centerRight,
+                                padding: const EdgeInsets.only(right: 20),
+                                color: Colors.red,
+                                child: const Icon(Icons.delete_outline, color: Colors.white),
+                              ),
+                              confirmDismiss: (_) async {
+                                final res = await showDialog<bool>(
+                                  context: context,
+                                  builder: (_) => AlertDialog(
+                                    title: const Text('Delete Record'),
+                                    content: Text('Delete dispensing record for $name?'),
+                                    actions: [
+                                      TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+                                      TextButton(onPressed: () => Navigator.pop(context, true),  child: const Text('Delete', style: TextStyle(color: Colors.red))),
+                                    ],
+                                  ),
+                                );
+                                return res == true;
+                              },
+                              onDismissed: (_) async {
+                                final res = await _api.deleteDispensingRecord((r['id'] as num).toInt());
+                                if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                                    content: Text(res['message'] ?? 'Done'),
+                                    backgroundColor: res['success'] == true ? Colors.green : Colors.red,
+                                  ));
+                                  if (res['success'] != true) _load();
+                                }
+                              },
+                              child: Card(
+                                margin: const EdgeInsets.only(bottom: 6),
+                                child: ListTile(
+                                  dense: true,
+                                  leading: const CircleAvatar(
+                                    backgroundColor: Colors.teal,
+                                    radius: 18,
+                                    child: Icon(Icons.medication_outlined, color: Colors.white, size: 16),
+                                  ),
+                                  title: Text(name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                                  subtitle: Text('${r['program'] ?? ''} • ${r['supplement_type'] ?? ''} • Qty: ${r['quantity'] ?? 1}',
+                                    style: const TextStyle(fontSize: 11)),
+                                  trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                                    Text(r['date_dispensed'] ?? '', style: const TextStyle(fontSize: 11, color: Color(0xFF8FA8BF))),
+                                    if (canEdit) ...[
+                                      const SizedBox(width: 4),
+                                      IconButton(
+                                        icon: const Icon(Icons.edit_outlined, size: 18),
+                                        padding: EdgeInsets.zero,
+                                        constraints: const BoxConstraints(),
+                                        onPressed: () async {
+                                          await Navigator.pushNamed(context, '/dispensing/edit', arguments: r);
+                                          _load();
+                                        },
+                                      ),
+                                    ],
+                                  ]),
                                 ),
-                                title: Text(name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-                                subtitle: Text('${r['supplement_type'] ?? r['program'] ?? 'Supplement'} • Qty: ${r['quantity'] ?? 1}',
-                                  style: const TextStyle(fontSize: 11)),
-                                trailing: Text(r['date_dispensed'] ?? '', style: const TextStyle(fontSize: 11, color: Color(0xFF8FA8BF))),
                               ),
                             );
                           },

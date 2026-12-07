@@ -3,7 +3,8 @@ import '../../services/api_service.dart';
 import '../../services/local_db_service.dart';
 
 class DispensingFormScreen extends StatefulWidget {
-  const DispensingFormScreen({super.key});
+  final Map<String, dynamic>? existing; // non-null = edit mode
+  const DispensingFormScreen({super.key, this.existing});
   @override
   State<DispensingFormScreen> createState() => _DispensingFormScreenState();
 }
@@ -25,11 +26,29 @@ class _DispensingFormScreenState extends State<DispensingFormScreen> {
   String _supplementType = 'RUSF';
   String _unit      = 'sachet(s)';
 
+  bool get _isEdit => widget.existing != null;
+
   static const _supplementTypes = {
     'DSP': ['RUSF', 'RUTF', 'Ready-to-Use Food', 'Supplementary Food'],
     'MNS': ['Vitamin A', 'MNP Sachet', 'LNS-SQ', 'Iron Folic Acid'],
     'OPT': ['Vitamin A', 'Iron Supplement'],
   };
+
+  @override
+  void initState() {
+    super.initState();
+    final e = widget.existing;
+    if (e != null) {
+      _program       = e['program']        ?? 'DSP';
+      _supplementType = e['supplement_type'] ?? 'RUSF';
+      _unit          = e['unit']            ?? 'sachet(s)';
+      _dateCtrl.text = (e['date_dispensed'] ?? '').toString().substring(0, 10.clamp(0, (e['date_dispensed'] ?? '').toString().length));
+      _qtyCtrl.text  = (e['quantity'] ?? 1).toString();
+      _notesCtrl.text = e['notes'] ?? '';
+      _selectedBene  = {'id': e['beneficiary_id'], 'last_name': e['last_name'], 'first_name': e['first_name'], 'barangay': e['barangay']};
+      _searchCtrl.text = '${e['last_name']}, ${e['first_name']}';
+    }
+  }
 
   @override
   void dispose() {
@@ -66,7 +85,8 @@ class _DispensingFormScreenState extends State<DispensingFormScreen> {
     }
     if (!_formKey.currentState!.validate()) return;
     setState(() => _loading = true);
-    final res = await _api.createDispensingRecord({
+
+    final Map<String, dynamic> payload = {
       'beneficiary_id':  _selectedBene!['id'],
       'program':         _program,
       'supplement_type': _supplementType,
@@ -74,7 +94,12 @@ class _DispensingFormScreenState extends State<DispensingFormScreen> {
       'unit':            _unit,
       'date_dispensed':  _dateCtrl.text,
       'notes':           _notesCtrl.text,
-    });
+    };
+
+    final res = _isEdit
+        ? await _api.updateDispensingRecord((widget.existing!['id'] as num).toInt(), payload)
+        : await _api.createDispensingRecord(payload);
+
     setState(() => _loading = false);
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -91,7 +116,7 @@ class _DispensingFormScreenState extends State<DispensingFormScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Record Dispensing'),
+        title: Text(_isEdit ? 'Edit Dispensing Record' : 'Record Dispensing'),
         backgroundColor: const Color(0xFF1565C0),
         foregroundColor: Colors.white,
       ),

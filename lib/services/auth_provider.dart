@@ -115,11 +115,11 @@ class AuthProvider extends ChangeNotifier {
       }
     } catch (e) {
       // No internet — try offline login with cached credentials
-      return await _tryOfflineLogin(username, password);
+      return await _tryOfflineLogin(username, password, networkError: e.toString());
     }
   }
 
-  Future<bool> _tryOfflineLogin(String username, String password) async {
+  Future<bool> _tryOfflineLogin(String username, String password, {String? networkError}) async {
     try {
       String? credsJson, userJson;
       try {
@@ -133,7 +133,8 @@ class AuthProvider extends ChangeNotifier {
         return false;
       }
       if (credsJson == null || userJson == null) {
-        _error   = 'No internet connection. Please connect to log in for the first time.';
+        final detail = networkError != null ? '\n\nDetail: $networkError' : '';
+        _error   = 'No internet connection. Please connect to log in for the first time.$detail';
         _loading = false;
         notifyListeners();
         return false;

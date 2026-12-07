@@ -23,7 +23,7 @@ class _ProgramsScreenState extends State<ProgramsScreen> with SingleTickerProvid
   @override
   void initState() {
     super.initState();
-    _tabs = TabController(length: 2, vsync: this); // placeholder, rebuilt after load
+    _tabs = TabController(length: 3, vsync: this); // placeholder, rebuilt after load
     _loadPrograms();
   }
 
@@ -41,7 +41,7 @@ class _ProgramsScreenState extends State<ProgramsScreen> with SingleTickerProvid
             _customPrograms = custom;
             _loadingPrograms = false;
           });
-          final count = 2 + (custom.isNotEmpty ? 1 : 0);
+          final count = 3 + (custom.isNotEmpty ? 1 : 0);
           _tabs.dispose();
           _tabs = TabController(length: count, vsync: this);
           setState(() {});
@@ -72,10 +72,11 @@ class _ProgramsScreenState extends State<ProgramsScreen> with SingleTickerProvid
           unselectedLabelColor: Colors.white60,
           indicatorColor: Colors.white,
           indicatorWeight: 3,
-          isScrollable: hasCustom,
+          isScrollable: true,
           tabs: [
-            const Tab(icon: Icon(Icons.restaurant_outlined), text: 'DSP'),
-            const Tab(icon: Icon(Icons.vaccines_outlined),   text: 'MNS'),
+            const Tab(icon: Icon(Icons.restaurant_outlined),     text: 'DSP'),
+            const Tab(icon: Icon(Icons.vaccines_outlined),       text: 'MNS'),
+            const Tab(icon: Icon(Icons.monitor_weight_outlined), text: 'OPT'),
             if (hasCustom)
               const Tab(icon: Icon(Icons.apps_rounded), text: 'Others'),
           ],
@@ -88,6 +89,7 @@ class _ProgramsScreenState extends State<ProgramsScreen> with SingleTickerProvid
               children: [
                 const _DspTab(),
                 const _MnsTab(),
+                const _OptTab(),
                 if (hasCustom) _OthersTab(programs: _customPrograms),
               ],
             ),
@@ -134,6 +136,31 @@ class _DspTabState extends State<_DspTab> with AutomaticKeepAliveClientMixin {
     } catch (_) {}
     if (mounted) setState(() => _loading = false);
   }
+
+  Future<void> _enrollAll() async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Enroll All Eligible'),
+        content: const Text('This will auto-enroll all validated beneficiaries with SUW/UW status not yet in an active DSP cycle. Continue?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          ElevatedButton(onPressed: () => Navigator.pop(context, true), child: const Text('Enroll All')),
+        ],
+      ),
+    );
+    if (confirm != true) return;
+    setState(() => _loading = true);
+    final res = await _api.dspEnrollAll();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(res['message'] ?? 'Done'),
+      backgroundColor: res['success'] == true ? Colors.green : Colors.red,
+    ));
+    _load();
+  }
+
+  void _showMasterlist() => Navigator.pushNamed(context, '/programs/dsp/masterlist');
 
   void _showEnrollModal() {
     showModalBottomSheet(
@@ -195,19 +222,31 @@ class _DspTabState extends State<_DspTab> with AutomaticKeepAliveClientMixin {
             )),
           ]),
         ),
-        // Count chips
-        if (_counts.isNotEmpty)
-          Container(
-            color: Colors.white,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: Row(children: [
-              _CountChip('Active',    (_counts['Active']    ?? 0).toString(), Colors.blue.shade700),
-              const SizedBox(width: 6),
-              _CountChip('Completed', (_counts['Completed'] ?? 0).toString(), Colors.green),
-              const SizedBox(width: 6),
-              _CountChip('Dropped',   (_counts['Dropped']   ?? 0).toString(), Colors.grey),
-            ]),
-          ),
+        // Count chips + actions
+        Container(
+          color: Colors.white,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(children: [
+            _CountChip('Active',    (_counts['Active']    ?? 0).toString(), Colors.blue.shade700),
+            const SizedBox(width: 6),
+            _CountChip('Completed', (_counts['Completed'] ?? 0).toString(), Colors.green),
+            const SizedBox(width: 6),
+            _CountChip('Dropped',   (_counts['Dropped']   ?? 0).toString(), Colors.grey),
+            const Spacer(),
+            TextButton.icon(
+              onPressed: _showMasterlist,
+              icon: const Icon(Icons.list_alt_outlined, size: 16),
+              label: const Text('Masterlist', style: TextStyle(fontSize: 11)),
+              style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 6)),
+            ),
+            TextButton.icon(
+              onPressed: _enrollAll,
+              icon: const Icon(Icons.playlist_add_outlined, size: 16),
+              label: const Text('Enroll All', style: TextStyle(fontSize: 11)),
+              style: TextButton.styleFrom(foregroundColor: Colors.green, padding: const EdgeInsets.symmetric(horizontal: 6)),
+            ),
+          ]),
+        ),
         // List
         Expanded(
           child: _loading
@@ -2633,4 +2672,123 @@ class _DropdownFilter<T> extends StatelessWidget {
       icon: const Icon(Icons.expand_more, color: Colors.white70, size: 18),
     ),
   );
+}
+
+// ─────────────────────────────────────────────────────────
+// OPT TAB
+// ─────────────────────────────────────────────────────────
+class _OptTab extends StatefulWidget {
+  const _OptTab();
+  @override State<_OptTab> createState() => _OptTabState();
+}
+
+class _OptTabState extends State<_OptTab> with AutomaticKeepAliveClientMixin {
+  @override bool get wantKeepAlive => true;
+
+  final _api      = ApiService();
+  int     _year   = DateTime.now().year;
+  String  _period = '';
+  bool    _loading = false;
+  List<dynamic>        _items  = [];
+  Map<String, dynamic> _counts = {};
+
+  static const _periods = ['','January','February','March','April','May','June',
+                            'July','August','September','October','November','December'];
+
+  @override void initState() { super.initState(); _load(); }
+
+  Future<void> _load() async {
+    setState(() => _loading = true);
+    final user = context.read<AuthProvider>().user;
+    final brgy = user?.isScopedToBarangay == true ? user?.barangay : null;
+    try {
+      final res = await _api.getOptProgram(year: _year, period: _period.isEmpty ? null : _period, barangay: brgy);
+      if (res['success'] == true && mounted) {
+        final d = res['data'] as Map<String, dynamic>;
+        setState(() {
+          _items  = List.from(d['assessments'] ?? []);
+          _counts = Map<String, dynamic>.from(d['counts'] ?? {});
+        });
+      }
+    } catch (_) {}
+    if (mounted) setState(() => _loading = false);
+  }
+
+  Color _statusColor(String? s) => switch (s) {
+    'Normal' => Colors.green, 'UW' => Colors.orange, 'SUW' => Colors.red,
+    'OW' => Colors.blue,      'OB' => Colors.purple, _ => Colors.grey,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return Column(children: [
+      Container(
+        color: const Color(0xFF1565C0),
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+        child: Row(children: [
+          Expanded(child: _DropdownFilter<int>(
+            hint: 'Year', value: _year,
+            items: [DateTime.now().year, DateTime.now().year - 1, DateTime.now().year - 2]
+                .map((y) => DropdownMenuItem(value: y, child: Text(y.toString()))).toList(),
+            onChanged: (v) { if (v != null) setState(() => _year = v); _load(); },
+          )),
+          const SizedBox(width: 8),
+          Expanded(child: _DropdownFilter<String>(
+            hint: 'All Periods', value: _period.isEmpty ? null : _period,
+            items: _periods.skip(1).map((p) => DropdownMenuItem(value: p, child: Text(p))).toList(),
+            onChanged: (v) { setState(() => _period = v ?? ''); _load(); },
+          )),
+        ]),
+      ),
+      if (_counts.isNotEmpty)
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(children: [
+            for (final e in _counts.entries) ...[
+              _CountChip(e.key, e.value.toString(), _statusColor(e.key)),
+              const SizedBox(width: 6),
+            ],
+          ]),
+        ),
+      Expanded(
+        child: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : _items.isEmpty
+                ? _emptyState(Icons.monitor_weight_outlined, 'No OPT assessments for $_year')
+                : RefreshIndicator(
+                    onRefresh: _load,
+                    child: ListView.builder(
+                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 20),
+                      itemCount: _items.length,
+                      itemBuilder: (_, i) {
+                        final a    = _items[i];
+                        final name = '${a['last_name']}, ${a['first_name']}';
+                        final ns   = a['nutritional_status'] ?? '';
+                        return Card(
+                          margin: const EdgeInsets.only(bottom: 6),
+                          child: ListTile(
+                            dense: true,
+                            leading: CircleAvatar(
+                              backgroundColor: _statusColor(ns).withValues(alpha: 0.15),
+                              radius: 20,
+                              child: Text(ns.isNotEmpty ? ns.substring(0, ns.length.clamp(0, 3)) : '?',
+                                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: _statusColor(ns))),
+                            ),
+                            title: Text(name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                            subtitle: Text('${a['barangay'] ?? ''} • ${a['age_in_months'] ?? '?'} mo • ${a['sex'] ?? ''}',
+                              style: const TextStyle(fontSize: 11)),
+                            trailing: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                              Text('${a['weight_kg'] ?? '?'} kg', style: const TextStyle(fontSize: 11)),
+                              Text(a['period'] ?? '', style: const TextStyle(fontSize: 10, color: Color(0xFF8FA8BF))),
+                            ]),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+      ),
+    ]);
+  }
 }
