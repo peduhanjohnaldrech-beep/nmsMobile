@@ -54,9 +54,13 @@ class _LoginScreenState extends State<LoginScreen>
     final success = await auth.login(_userCtrl.text.trim(), _passCtrl.text);
     if (!mounted) return;
     if (success) {
-      Navigator.pushReplacementNamed(context, '/home');
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) Navigator.pushReplacementNamed(context, '/home');
+      });
     } else if (auth.pendingOtpToken != null) {
-      Navigator.pushNamed(context, '/otp-verify');
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) Navigator.pushNamed(context, '/otp-verify');
+      });
     }
   }
 

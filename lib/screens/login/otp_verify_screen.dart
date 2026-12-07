@@ -28,7 +28,9 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
     final auth    = context.read<AuthProvider>();
     final success = await auth.verifyOtp(code);
     if (success && mounted) {
-      Navigator.pushReplacementNamed(context, '/home');
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) Navigator.pushReplacementNamed(context, '/home');
+      });
     }
   }
 

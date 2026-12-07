@@ -227,7 +227,9 @@ class _SplashRouterState extends State<_SplashRouter>
     final auth    = context.read<AuthProvider>();
     final success = await auth.tryAutoLogin();
     if (mounted) {
-      Navigator.pushReplacementNamed(context, success ? '/home' : '/login');
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) Navigator.pushReplacementNamed(context, success ? '/home' : '/login');
+      });
     }
   }
 
