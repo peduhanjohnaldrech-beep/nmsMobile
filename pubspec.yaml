@@ -54,6 +54,9 @@ dependencies:
   # Phone/URL launcher (call from follow-up list)
   url_launcher: ^6.3.0
 
+  # File picker (data import)
+  file_picker: ^8.1.2
+
 
 
 dev_dependencies:

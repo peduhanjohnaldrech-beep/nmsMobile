@@ -26,6 +26,7 @@ import 'screens/beneficiaries/beneficiary_followup_screen.dart';
 import 'screens/admin/user_management_screen.dart';
 import 'screens/admin/program_manager_screen.dart';
 import 'screens/admin/barangay_screen.dart';
+import 'screens/admin/import_screen.dart';
 import 'screens/help/help_screen.dart';
 import 'screens/validation/validation_queue_screen.dart';
 import 'screens/validation/my_submissions_screen.dart';
@@ -159,6 +160,7 @@ class NmsApp extends StatelessWidget {
         '/activity':               (_) => const ActivityScreen(),
         '/users':                  (_) => const UserManagementScreen(),
         '/programs-admin':         (_) => const ProgramManagerScreen(),
+        '/import':                 (_) => const ImportScreen(),
         '/help':                   (_) => const HelpScreen(),
         '/validation/queue':       (_) => const ValidationQueueScreen(),
         '/validation/submissions': (_) => const MySubmissionsScreen(),
@@ -711,6 +713,8 @@ class _NmsSidebarState extends State<_NmsSidebar> {
                         _NavItemRoute(icon: Icons.grid_view_outlined, label: 'Program Manager', onTap: () { Navigator.pop(context); Navigator.pushNamed(context, '/programs-admin'); }),
                         _NavItemRoute(icon: Icons.location_city_outlined, label: 'Barangay Management', onTap: () { Navigator.pop(context); Navigator.pushNamed(context, '/barangays'); }),
                       ],
+                      if (user?.hasPermission('import') ?? false)
+                        _NavItemRoute(icon: Icons.upload_file_rounded, label: 'Data Import', onTap: () { Navigator.pop(context); Navigator.pushNamed(context, '/import'); }),
                     ],
 
                     const _NavSectionLabel('ACCOUNT'),

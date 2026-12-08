@@ -1056,6 +1056,22 @@ class ApiService {
     return _decode(res);
   }
 
+  Future<Map<String, dynamic>> importExcel(String filePath, String fileName) async {
+    final base  = await _baseUrl();
+    final token = await getToken();
+    final req   = http.MultipartRequest('POST', Uri.parse('$base/import/excel'));
+    if (token != null) req.headers['Authorization'] = 'Bearer $token';
+    req.headers['ngrok-skip-browser-warning'] = 'true';
+    req.files.add(await http.MultipartFile.fromPath('excel_file', filePath, filename: fileName));
+    try {
+      final streamed = await req.send().timeout(const Duration(seconds: 120));
+      final res = await http.Response.fromStream(streamed);
+      return _decode(res);
+    } catch (e) {
+      return {'success': false, 'message': e.toString()};
+    }
+  }
+
   // -------------------------------------------------------
   // HELPERS
   // -------------------------------------------------------
