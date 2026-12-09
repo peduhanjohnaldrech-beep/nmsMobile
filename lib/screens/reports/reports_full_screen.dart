@@ -44,25 +44,31 @@ class _State extends State<ReportsFullScreen> with SingleTickerProviderStateMixi
   void dispose() { _tabs.dispose(); super.dispose(); }
 
   Future<void> _loadAll() async {
+    if (!mounted) return;
     setState(() => _loading = true);
-    final user = context.read<AuthProvider>().user;
-    final brgy = user?.isScopedToBarangay == true ? user?.barangay : null;
-    final results = await Future.wait([
-      _safe(_api.getReportOpt(year: _year, period: _period.isEmpty ? null : _period, barangay: brgy)),
-      _safe(_api.getReportDsp(year: _year, barangay: brgy)),
-      _safe(_api.getReportMns(year: _year, barangay: brgy)),
-      _safe(_api.getReportOutcome(year: _year, barangay: brgy)),
-      _safe(_api.getReportComparison(year1: _year1, year2: _year2, barangay: brgy)),
-    ]);
-    if (mounted) {
-      setState(() {
-      _opt        = results[0]['data'] as Map<String, dynamic>? ?? {};
-      _dsp        = results[1]['data'] as Map<String, dynamic>? ?? {};
-      _mns        = results[2]['data'] as Map<String, dynamic>? ?? {};
-      _outcome    = results[3]['data'] as Map<String, dynamic>? ?? {};
-      _comparison = results[4]['data'] as Map<String, dynamic>? ?? {};
-      _loading = false;
-    });
+    try {
+      final user = context.read<AuthProvider>().user;
+      final brgy = user?.isScopedToBarangay == true ? user?.barangay : null;
+      final results = await Future.wait([
+        _safe(_api.getReportOpt(year: _year, period: _period.isEmpty ? null : _period, barangay: brgy)),
+        _safe(_api.getReportDsp(year: _year, barangay: brgy)),
+        _safe(_api.getReportMns(year: _year, barangay: brgy)),
+        _safe(_api.getReportOutcome(year: _year, barangay: brgy)),
+        _safe(_api.getReportComparison(year1: _year1, year2: _year2, barangay: brgy)),
+      ]);
+      if (mounted) {
+        setState(() {
+          _opt        = (results[0]['data'] as Map?)?.cast<String, dynamic>() ?? {};
+          _dsp        = (results[1]['data'] as Map?)?.cast<String, dynamic>() ?? {};
+          _mns        = (results[2]['data'] as Map?)?.cast<String, dynamic>() ?? {};
+          _outcome    = (results[3]['data'] as Map?)?.cast<String, dynamic>() ?? {};
+          _comparison = (results[4]['data'] as Map?)?.cast<String, dynamic>() ?? {};
+        });
+      }
+    } catch (_) {
+      // keep empty maps, just stop loading
+    } finally {
+      if (mounted) setState(() => _loading = false);
     }
   }
 
@@ -212,7 +218,7 @@ class _State extends State<ReportsFullScreen> with SingleTickerProviderStateMixi
   Widget _optTab() {
     final counts = Map<String, dynamic>.from(_opt['counts'] ?? {});
     final bySex  = Map<String, dynamic>.from(_opt['by_sex'] ?? {});
-    final total  = (_opt['total'] ?? 0) as int;
+    final total  = ((_opt['total'] ?? 0) as num).toInt();
 
     return ListView(padding: const EdgeInsets.all(16), children: [
       _exportBar('OPT Report', [
@@ -353,9 +359,9 @@ class _State extends State<ReportsFullScreen> with SingleTickerProviderStateMixi
 
   // ── MNS Tab ──────────────────────────────────────────────────────────────────
   Widget _mnsTab() {
-    final vitaTotal   = (_mns['vitamin_a'] ?? 0) as int;
-    final mnpTotal    = (_mns['mnp'] ?? 0) as int;
-    final lnsTotal    = (_mns['lns_sq'] ?? 0) as int;
+    final vitaTotal   = ((_mns['vitamin_a'] ?? 0) as num).toInt();
+    final mnpTotal    = ((_mns['mnp'] ?? 0) as num).toInt();
+    final lnsTotal    = ((_mns['lns_sq'] ?? 0) as num).toInt();
     final vitaByRound = Map<String, dynamic>.from(_mns['vita_by_round'] ?? {});
     final vitaByBrgy  = List.from(_mns['vita_by_barangay'] ?? []);
     final mnpByBrgy   = List.from(_mns['mnp_by_barangay'] ?? []);
