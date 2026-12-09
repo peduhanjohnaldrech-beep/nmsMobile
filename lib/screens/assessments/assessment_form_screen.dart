@@ -159,11 +159,15 @@ class _AssessmentFormScreenState extends State<AssessmentFormScreen> {
         if (!kIsWeb) {
           await _local.insertOfflineAssessment({
             ...data,
-            'id':                 DateTime.now().millisecondsSinceEpoch,
-            'local_id':           const Uuid().v4(),
-            'age_in_months':      _ageInMonths(_selectedBene!.dateOfBirth),
-            'nutritional_status': 'Pending',
-            'created_at':         DateTime.now().toIso8601String(),
+            'id':                    DateTime.now().millisecondsSinceEpoch,
+            'local_id':              const Uuid().v4(),
+            // If the beneficiary is itself unsynced, store its local_id so
+            // the server can resolve it after pushing the beneficiary first.
+            if (_selectedBene!.localId != null)
+              'local_beneficiary_id': _selectedBene!.localId,
+            'age_in_months':         _ageInMonths(_selectedBene!.dateOfBirth),
+            'nutritional_status':    'Pending',
+            'created_at':            DateTime.now().toIso8601String(),
           });
           _showSuccess('Saved offline. Will sync when connected.');
         } else {

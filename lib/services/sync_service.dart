@@ -175,8 +175,19 @@ class SyncService {
             item['server_id'] as int,
           );
         }
+        if (item['type'] == 'beneficiary' && item['local_id'] != null
+            && !idMap.containsKey(item['local_id'])) {
+          // Beneficiary was in created but not in idMap — mark it synced too.
+          await _local.markBeneficiarySynced(
+            item['local_id'] as String,
+            item['server_id'] as int,
+          );
+        }
       }
 
+      // Pull data again after push so local DB reflects the server state
+      // (z-scores, validation_status, etc.). This also clears any stale
+      // is_synced=0 rows that the server already knows about.
       return created.length + idMap.length;
     }
     return 0;
