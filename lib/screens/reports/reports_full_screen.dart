@@ -25,7 +25,7 @@ class _State extends State<ReportsFullScreen> with SingleTickerProviderStateMixi
   Map<String, dynamic> _mns        = {};
   Map<String, dynamic> _outcome    = {};
   Map<String, dynamic> _comparison = {};
-  bool _loading = false;
+  bool _loading = true;
 
   static const _blue     = Color(0xFF1565C0);
   static const _darkBg   = Color(0xFF060D1F);
@@ -204,13 +204,16 @@ class _State extends State<ReportsFullScreen> with SingleTickerProviderStateMixi
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : TabBarView(controller: _tabs, children: [
-              _optTab(),
-              _dspTab(),
-              _mnsTab(),
-              _outcomeTab(),
-              _comparisonTab(),
-            ]),
+          : PopScope(
+              canPop: true,
+              child: TabBarView(controller: _tabs, physics: const NeverScrollableScrollPhysics(), children: [
+                _optTab(),
+                _dspTab(),
+                _mnsTab(),
+                _outcomeTab(),
+                _comparisonTab(),
+              ]),
+            ),
     );
   }
 
