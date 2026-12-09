@@ -330,7 +330,7 @@ class _State extends State<ReportsFullScreen> with SingleTickerProviderStateMixi
         const SizedBox(height: 16),
         _sectionTitle('By Intervention Type'),
         const SizedBox(height: 8),
-        ...byInter.entries.map((e) => _barRow(e.key, e.value as int, totals['total'] ?? 1, _interventionColor(e.key))),
+        ...byInter.entries.map((e) => _barRow(e.key, (e.value as num?)?.toInt() ?? 0, totals['total'] ?? 1, _interventionColor(e.key))),
       ],
 
       if (byBrgy.isNotEmpty) ...[
@@ -445,7 +445,7 @@ class _State extends State<ReportsFullScreen> with SingleTickerProviderStateMixi
       else
         ...byPeriod.entries.map((entry) {
           final counts = Map<String, dynamic>.from(entry.value ?? {});
-          final total  = counts.values.fold(0, (a, b) => a + (b as int));
+          final total  = counts.values.fold(0, (a, b) => a + ((b as num?)?.toInt() ?? 0));
           return Container(
             margin: const EdgeInsets.only(bottom: 12),
             padding: const EdgeInsets.all(14),
@@ -510,9 +510,9 @@ class _State extends State<ReportsFullScreen> with SingleTickerProviderStateMixi
 
       // Summary totals
       Row(children: [
-        Expanded(child: _statBox2('$_year1 Total', y1Data.values.fold(0, (a,b) => a+(b as int)), Colors.blue.shade300)),
+        Expanded(child: _statBox2('$_year1 Total', y1Data.values.fold(0, (a,b) => a+((b as num?)?.toInt() ?? 0)), Colors.blue.shade300)),
         const SizedBox(width: 8),
-        Expanded(child: _statBox2('$_year2 Total', y2Data.values.fold(0, (a,b) => a+(b as int)), Colors.blue)),
+        Expanded(child: _statBox2('$_year2 Total', y2Data.values.fold(0, (a,b) => a+((b as num?)?.toInt() ?? 0)), Colors.blue)),
       ]),
       const SizedBox(height: 12),
 
@@ -533,8 +533,8 @@ class _State extends State<ReportsFullScreen> with SingleTickerProviderStateMixi
           ),
           ...List.generate(statuses.length, (i) {
             final s    = statuses[i];
-            final v1   = (y1Data[s] ?? 0) as int;
-            final v2   = (y2Data[s] ?? 0) as int;
+            final v1   = ((y1Data[s] ?? 0) as num).toInt();
+            final v2   = ((y2Data[s] ?? 0) as num).toInt();
             final diff = v2 - v1;
             final isImprove = (s == 'Normal') ? diff > 0 : diff < 0;
             final diffColor = diff == 0 ? _textSub : (isImprove ? Colors.green : Colors.red);
