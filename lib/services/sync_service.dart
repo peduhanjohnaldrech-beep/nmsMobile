@@ -48,8 +48,8 @@ class SyncService {
       if (pullResult['success'] == true) {
         final data = pullResult['data'] as Map<String, dynamic>;
 
-        final beneficiaries = List<Map<String, dynamic>>.from(data['beneficiaries'] ?? []);
-        final assessments   = List<Map<String, dynamic>>.from(data['assessments'] ?? []);
+        final beneficiaries = _toMapList(data['beneficiaries']);
+        final assessments   = _toMapList(data['assessments']);
         final barangays     = List<String>.from(data['barangays'] ?? []);
 
         if (!kIsWeb) {
@@ -105,8 +105,8 @@ class SyncService {
       if (pullResult['success'] == true) {
         final data = pullResult['data'] as Map<String, dynamic>;
 
-        final beneficiaries = List<Map<String, dynamic>>.from(data['beneficiaries'] ?? []);
-        final assessments   = List<Map<String, dynamic>>.from(data['assessments'] ?? []);
+        final beneficiaries = _toMapList(data['beneficiaries']);
+        final assessments   = _toMapList(data['assessments']);
         final barangays     = List<String>.from(data['barangays'] ?? []);
 
         if (!kIsWeb) {
@@ -182,6 +182,14 @@ class SyncService {
   // -------------------------------------------------------
   // HELPERS
   // -------------------------------------------------------
+
+  List<Map<String, dynamic>> _toMapList(dynamic raw) {
+    if (raw == null) return [];
+    return (raw as List)
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+  }
 
   Future<String?> getLastSyncTime() async {
     final prefs = await SharedPreferences.getInstance();
