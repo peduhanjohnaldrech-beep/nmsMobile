@@ -155,8 +155,11 @@ class SyncService {
     );
 
     if (result['success'] == true) {
-      final data   = result['data'] as Map<String, dynamic>;
-      final idMap  = Map<String, dynamic>.from(data['id_map'] ?? {});
+      final data     = result['data'] as Map<String, dynamic>;
+      final rawIdMap = data['id_map'];
+      final idMap    = (rawIdMap is Map)
+          ? Map<String, dynamic>.from(rawIdMap)
+          : <String, dynamic>{};
 
       for (final entry in idMap.entries) {
         await _local.markBeneficiarySynced(entry.key, entry.value as int);
