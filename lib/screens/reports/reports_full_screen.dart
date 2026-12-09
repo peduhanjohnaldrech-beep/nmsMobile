@@ -207,11 +207,11 @@ class _State extends State<ReportsFullScreen> with SingleTickerProviderStateMixi
           : PopScope(
               canPop: true,
               child: TabBarView(controller: _tabs, physics: const NeverScrollableScrollPhysics(), children: [
-                _optTab(),
-                _dspTab(),
-                _mnsTab(),
-                _outcomeTab(),
-                _comparisonTab(),
+                _safeTab(_optTab),
+                _safeTab(_dspTab),
+                _safeTab(_mnsTab),
+                _safeTab(_outcomeTab),
+                _safeTab(_comparisonTab),
               ]),
             ),
     );
@@ -563,6 +563,22 @@ class _State extends State<ReportsFullScreen> with SingleTickerProviderStateMixi
 
       const SizedBox(height: 80),
     ]);
+  }
+
+  // ── Safe tab wrapper ─────────────────────────────────────────────────────
+  Widget _safeTab(Widget Function() builder) {
+    try {
+      return builder();
+    } catch (e) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text('Error loading tab:\n$e',
+              style: const TextStyle(color: Colors.red, fontSize: 12),
+              textAlign: TextAlign.center),
+        ),
+      );
+    }
   }
 
   // ── Shared helpers ────────────────────────────────────────────────────────────
