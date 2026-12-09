@@ -713,9 +713,10 @@ class _NmsSidebarState extends State<_NmsSidebar> {
                         _NavItemRoute(icon: Icons.grid_view_outlined, label: 'Program Manager', onTap: () { Navigator.pop(context); Navigator.pushNamed(context, '/programs-admin'); }),
                         _NavItemRoute(icon: Icons.location_city_outlined, label: 'Barangay Management', onTap: () { Navigator.pop(context); Navigator.pushNamed(context, '/barangays'); }),
                       ],
-                      if (user?.hasPermission('import') ?? false)
-                        _NavItemRoute(icon: Icons.upload_file_rounded, label: 'Data Import', onTap: () { Navigator.pop(context); Navigator.pushNamed(context, '/import'); }),
                     ],
+
+                    if (user?.hasPermission('import') ?? false)
+                      _NavItemRoute(icon: Icons.upload_file_rounded, label: 'Data Import', onTap: () { Navigator.pop(context); Navigator.pushNamed(context, '/import'); }),
 
                     const _NavSectionLabel('ACCOUNT'),
                     _NavItem(icon: Icons.person_rounded,       label: 'Profile / Settings',   index: 5, current: widget.currentIndex, onTap: widget.onNavigate),
