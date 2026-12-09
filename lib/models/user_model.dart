@@ -35,12 +35,8 @@ class UserModel {
     'permissions': permissions,
   };
 
-  // Modules a midwife is allowed — enforced regardless of stored permissions
-  static const _midwifeAllowed = {'validation', 'beneficiaries', 'assessments', 'reports'};
-
   bool hasPermission(String module) {
     if (isAdmin || isNutritionist) return true;
-    if (isMidwife) return _midwifeAllowed.contains(module);
     return permissions.contains(module);
   }
 
