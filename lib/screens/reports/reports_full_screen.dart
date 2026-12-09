@@ -94,14 +94,18 @@ class _State extends State<ReportsFullScreen> with SingleTickerProviderStateMixi
     if (!mounted) return;
     if (bytes == null) { _showSnack('Export failed', Colors.red.shade700); return; }
 
-    final ext      = format == 'excel' ? 'xlsx' : 'csv';
+    final ext = format == 'excel' ? 'xlsx' : (format == 'pdf' ? 'pdf' : 'csv');
+    final mime = format == 'excel'
+        ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        : (format == 'pdf' ? 'application/pdf' : 'text/csv');
+    final ts       = DateTime.now().millisecondsSinceEpoch;
     final tmpDir   = await getTemporaryDirectory();
-    final filename = '${type}_report_$_year.$ext';
+    final filename = '${type}_report_${_year}_$ts.$ext';
     final file     = File('${tmpDir.path}/$filename');
     await file.writeAsBytes(bytes);
 
     await Share.shareXFiles(
-      [XFile(file.path, mimeType: format == 'excel' ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : 'text/csv')],
+      [XFile(file.path, mimeType: mime)],
       subject: '${type.toUpperCase()} Report $_year',
     );
   }
@@ -117,7 +121,8 @@ class _State extends State<ReportsFullScreen> with SingleTickerProviderStateMixi
     if (bytes == null) { _showSnack('eOPT export failed', Colors.red.shade700); return; }
     final tmpDir  = await getTemporaryDirectory();
     final label   = region6 ? 'eOPT_Region6' : 'eOPT';
-    final filename = '${label}_$_year.xlsx';
+    final ts      = DateTime.now().millisecondsSinceEpoch;
+    final filename = '${label}_${_year}_$ts.xlsx';
     final file    = File('${tmpDir.path}/$filename');
     await file.writeAsBytes(bytes);
     await Share.shareXFiles(
@@ -225,8 +230,9 @@ class _State extends State<ReportsFullScreen> with SingleTickerProviderStateMixi
 
     return ListView(padding: const EdgeInsets.all(16), children: [
       _exportBar('OPT Report', [
-        const _ExportOption('opt', 'csv',   Icons.table_chart_outlined, Colors.green, 'OPT (CSV)', 'Opens in Excel/Sheets'),
-        _ExportOption('opt', 'excel', Icons.description_outlined, Colors.green.shade700, 'OPT (Excel)', 'Formatted .xlsx file'),
+        const _ExportOption('opt', 'csv',   Icons.table_chart_outlined, Colors.green,        'OPT (CSV)',   'Form 1B columns, opens in Excel/Sheets'),
+        _ExportOption('opt', 'excel', Icons.description_outlined,       Colors.green.shade700, 'OPT (Excel)', 'Government-formatted .xlsx with logo'),
+        _ExportOption('opt', 'pdf',   Icons.picture_as_pdf_outlined,    Colors.red.shade700,   'OPT (PDF)',   'Government-formatted PDF with logo'),
       ]),
       const SizedBox(height: 8),
       _eoptExportBar(),
