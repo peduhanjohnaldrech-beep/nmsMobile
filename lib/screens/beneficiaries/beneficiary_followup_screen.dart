@@ -258,7 +258,7 @@ class _State extends State<BeneficiaryFollowupScreen> {
             dropdownColor: const Color(0xFF1565C0),
             style: const TextStyle(color: Colors.white),
             underline: const SizedBox(),
-            items: List.generate(5, (i) => DateTime.now().year - i)
+            items: List.generate(DateTime.now().year - 2024, (i) => DateTime.now().year + 1 - i)
                 .map((y) => DropdownMenuItem(value: y, child: Text('$y', style: const TextStyle(color: Colors.white))))
                 .toList(),
             onChanged: (v) { if (v != null) { setState(() { _year = v; _searchCtrl.clear(); }); _load(); } },

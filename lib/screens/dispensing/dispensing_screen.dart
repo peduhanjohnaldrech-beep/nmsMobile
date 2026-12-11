@@ -104,7 +104,7 @@ class _DispensingScreenState extends State<DispensingScreen> {
                 decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(10)),
                 child: DropdownButton<int>(
                   value: _year,
-                  items: [DateTime.now().year, DateTime.now().year - 1, DateTime.now().year - 2]
+                  items: List.generate(DateTime.now().year - 2024, (i) => DateTime.now().year + 1 - i)
                       .map((y) => DropdownMenuItem(value: y, child: Text(y.toString()))).toList(),
                   onChanged: (v) { if (v != null) setState(() => _year = v); _load(); },
                   isExpanded: true, underline: const SizedBox.shrink(),

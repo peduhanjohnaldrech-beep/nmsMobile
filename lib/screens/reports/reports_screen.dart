@@ -12,7 +12,6 @@ class ReportsScreen extends StatefulWidget {
 class _ReportsScreenState extends State<ReportsScreen> {
   final _api = ApiService();
   int _year = DateTime.now().year;
-  String? _period;
   bool _loading = false;
 
   int _totalBene     = 0;
@@ -31,7 +30,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final user = context.read<AuthProvider>().user;
     final brgy = user?.isScopedToBarangay == true ? user?.barangay : null;
     try {
-      final result = await _api.getReportSummary(year: _year, period: _period, barangay: brgy);
+      final result = await _api.getReportSummary(year: _year, period: null, barangay: brgy);
       if (result['success'] == true) {
         final data = result['data'] as Map<String, dynamic>;
         if (mounted) {
@@ -75,19 +74,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
               Expanded(child: _filterBox<int>(
                 value: _year,
                 hint: 'Year',
-                items: [DateTime.now().year, DateTime.now().year - 1, DateTime.now().year - 2]
+                items: List.generate(DateTime.now().year - 2024, (i) => DateTime.now().year + 1 - i)
                     .map((y) => DropdownMenuItem(value: y, child: Text(y.toString()))).toList(),
                 onChanged: (v) { if (v != null) setState(() => _year = v); _load(); },
-              )),
-              const SizedBox(width: 8),
-              Expanded(child: _filterBox<String>(
-                value: _period,
-                hint: 'All Periods',
-                items: const [
-                  DropdownMenuItem(value: 'January', child: Text('January')),
-                  DropdownMenuItem(value: 'July',    child: Text('July')),
-                ],
-                onChanged: (v) { setState(() => _period = v); _load(); },
               )),
             ]),
           ),

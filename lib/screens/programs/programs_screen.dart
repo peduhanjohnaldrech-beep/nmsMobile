@@ -115,7 +115,7 @@ class _DspTabState extends State<_DspTab> with AutomaticKeepAliveClientMixin {
   List<dynamic>        _items  = [];
   Map<String, dynamic> _counts = {};
 
-  final _years = [DateTime.now().year, DateTime.now().year - 1, DateTime.now().year - 2];
+  final _years = List.generate(DateTime.now().year - 2024, (i) => DateTime.now().year + 1 - i);
 
   @override
   void initState() { super.initState(); _load(); }
@@ -769,7 +769,7 @@ class _MnsTabState extends State<_MnsTab> with AutomaticKeepAliveClientMixin {
         child: Row(children: [
           Expanded(child: _DropdownFilter<int>(
             hint: 'Year', value: _year,
-            items: [DateTime.now().year, DateTime.now().year - 1, DateTime.now().year - 2]
+            items: List.generate(DateTime.now().year - 2024, (i) => DateTime.now().year + 1 - i)
                 .map((y) => DropdownMenuItem(value: y, child: Text(y.toString()))).toList(),
             onChanged: (v) { if (v != null) setState(() => _year = v); _load(); },
           )),
@@ -2729,7 +2729,7 @@ class _OptTabState extends State<_OptTab> with AutomaticKeepAliveClientMixin {
         child: Row(children: [
           Expanded(child: _DropdownFilter<int>(
             hint: 'Year', value: _year,
-            items: [DateTime.now().year, DateTime.now().year - 1, DateTime.now().year - 2]
+            items: List.generate(DateTime.now().year - 2024, (i) => DateTime.now().year + 1 - i)
                 .map((y) => DropdownMenuItem(value: y, child: Text(y.toString()))).toList(),
             onChanged: (v) { if (v != null) setState(() => _year = v); _load(); },
           )),
