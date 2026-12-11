@@ -1495,12 +1495,16 @@ class _MnsRecordModalState extends State<_MnsRecordModal> {
       ] else ...[
         DropdownButtonFormField<String>(
           value: _ageGroup,
-          decoration: const InputDecoration(labelText: 'Age Group', border: OutlineInputBorder()),
+          decoration: InputDecoration(
+            labelText: 'Age Group',
+            border: const OutlineInputBorder(),
+            helperText: _selected != null ? 'Auto-calculated from date of birth' : 'Select a child first',
+          ),
           items: const [
             DropdownMenuItem(value: '6-11 months',  child: Text('6–11 months')),
             DropdownMenuItem(value: '12-23 months', child: Text('12–23 months')),
           ],
-          onChanged: (v) => setState(() => _ageGroup = v!),
+          onChanged: null,
         ),
         const SizedBox(height: 10),
         TextField(
@@ -2285,10 +2289,19 @@ class _BeneficiarySearch extends StatelessWidget {
           child: Row(children: [
             const Icon(Icons.check_circle_rounded, color: Color(0xFF69F0AE), size: 16),
             const SizedBox(width: 8),
-            Expanded(child: Text(
-              '${selected!['last_name']}, ${selected!['first_name']}  •  ${selected!['barangay'] ?? ''}',
-              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-            )),
+            Expanded(child: Builder(builder: (_) {
+              final dob = DateTime.tryParse(selected!['date_of_birth']?.toString() ?? '');
+              String agePart = '';
+              if (dob != null) {
+                int m = (DateTime.now().year - dob.year) * 12 + (DateTime.now().month - dob.month);
+                if (DateTime.now().day < dob.day) m--;
+                agePart = '  •  $m mo';
+              }
+              return Text(
+                '${selected!['last_name']}, ${selected!['first_name']}  •  ${selected!['barangay'] ?? ''}$agePart',
+                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+              );
+            })),
           ]),
         ),
       ],
@@ -2302,13 +2315,23 @@ class _BeneficiarySearch extends StatelessWidget {
           ),
           child: ListView(
             shrinkWrap: true,
-            children: results.map((b) => ListTile(
-              dense: true,
-              title: Text('${b['last_name']}, ${b['first_name']}',
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-              subtitle: Text(b['barangay'] ?? '', style: const TextStyle(fontSize: 11)),
-              onTap: () => onSelect(b),
-            )).toList(),
+            children: results.map((b) {
+              final dob = DateTime.tryParse(b['date_of_birth']?.toString() ?? '');
+              String age = '';
+              if (dob != null) {
+                int m = (DateTime.now().year - dob.year) * 12 + (DateTime.now().month - dob.month);
+                if (DateTime.now().day < dob.day) m--;
+                age = '$m mo';
+              }
+              return ListTile(
+                dense: true,
+                title: Text('${b['last_name']}, ${b['first_name']}',
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                subtitle: Text('${b['barangay'] ?? ''}${age.isNotEmpty ? '  •  $age' : ''}',
+                    style: const TextStyle(fontSize: 11)),
+                onTap: () => onSelect(b),
+              );
+            }).toList(),
           ),
         ),
       ],
