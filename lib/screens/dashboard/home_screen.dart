@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -14,10 +15,10 @@ class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
   @override
-  State<HomeScreen> createState() => _HomeScreenState();
+  State<HomeScreen> createState() => HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class HomeScreenState extends State<HomeScreen> {
   final _sync  = SyncService();
   final _local = LocalDbService();
   final _api   = ApiService();
@@ -28,40 +29,54 @@ class _HomeScreenState extends State<HomeScreen> {
   int     _unsyncedCount  = 0;
   String? _lastSyncAt;
   List<BeneficiaryModel> _recent = [];
+  Timer?  _syncCountTimer;
 
   // Validation counts
-  int _pendingAssessments   = 0;
   int _pendingBeneficiaries = 0;
 
   @override
   void initState() {
     super.initState();
     _loadAll();
+    _syncCountTimer = Timer.periodic(const Duration(seconds: 5), (_) => _refreshSyncCount());
+  }
+
+  Future<void> _refreshSyncCount() async {
+    if (kIsWeb) return;
+    final unsynced = await _local.getUnsyncedCount();
+    if (mounted) setState(() => _unsyncedCount = unsynced);
+  }
+
+  @override
+  void dispose() {
+    _syncCountTimer?.cancel();
+    super.dispose();
   }
 
   Future<void> _loadAll() async {
     await Future.wait([_loadStats(), _loadRecent(), _loadValidationCounts()]);
   }
 
+  /// Called externally (e.g. when switching back to this tab) to refresh counts.
+  void reload() => _loadAll();
+
   Future<void> _loadValidationCounts() async {
     try {
       final user = context.read<AuthProvider>().user;
       if (user == null) return;
-      final res = await _api.getValidationCounts();
-      if (!mounted) return;
-      final data = res['data'] as Map<String, dynamic>? ?? {};
       final role = user.role;
       if (role == 'midwife' || role == 'admin' || role == 'nutritionist') {
-        setState(() => _pendingAssessments = (data['pending'] as int? ?? 0));
         final bRes = await _api.getBeneficiaryValidationPending();
         if (mounted) {
           setState(() => _pendingBeneficiaries =
               (bRes['data']?['count'] as int? ?? 0));
         }
       } else {
-        // BHW/encoder: show their own pending submissions
+        // BHW/encoder: show their own pending beneficiary submissions
+        final res = await _api.getValidationCounts();
+        if (!mounted) return;
+        final data = res['data'] as Map<String, dynamic>? ?? {};
         setState(() {
-          _pendingAssessments   = (data['pending'] as int? ?? 0);
           _pendingBeneficiaries = (data['pending_beneficiaries'] as int? ?? 0);
         });
       }
@@ -113,11 +128,16 @@ class _HomeScreenState extends State<HomeScreen> {
       final messenger = ScaffoldMessenger.of(context);
       await _loadAll();
       if (mounted) {
+        final snackColor = !result.success
+            ? Colors.red
+            : result.conflictsCount > 0
+                ? Colors.orange
+                : Colors.green;
         messenger.showSnackBar(
           SnackBar(
             content: Text(result.message),
-            backgroundColor: result.success ? Colors.green : Colors.red,
-            duration: const Duration(seconds: 3),
+            backgroundColor: snackColor,
+            duration: Duration(seconds: result.conflictsCount > 0 ? 6 : 3),
           ),
         );
       }
@@ -253,9 +273,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   ],
 
                   // ── Validation alert ─────────────────────────────────
-                  if (_pendingAssessments > 0 || _pendingBeneficiaries > 0) ...[
+                  if (_pendingBeneficiaries > 0) ...[
                     _ValidationAlertCard(
-                      pendingAssessments:   _pendingAssessments,
                       pendingBeneficiaries: _pendingBeneficiaries,
                       user: user,
                     ),
@@ -647,12 +666,10 @@ class _MiniStatCard extends StatelessWidget {
 }
 
 class _ValidationAlertCard extends StatelessWidget {
-  final int     pendingAssessments;
   final int     pendingBeneficiaries;
   final dynamic user;
 
   const _ValidationAlertCard({
-    required this.pendingAssessments,
     required this.pendingBeneficiaries,
     required this.user,
   });
@@ -664,12 +681,8 @@ class _ValidationAlertCard extends StatelessWidget {
     final route      = isMidwife ? '/validation/queue' : '/validation/submissions';
     final title      = isMidwife ? 'Pending Validation' : 'Your Submissions Pending';
 
-    final semanticParts = <String>[];
-    if (pendingAssessments > 0) semanticParts.add('$pendingAssessments pending assessment${pendingAssessments > 1 ? 's' : ''}');
-    if (pendingBeneficiaries > 0) semanticParts.add('$pendingBeneficiaries pending beneficiar${pendingBeneficiaries > 1 ? 'ies' : 'y'}');
-
     return Semantics(
-      label: '$title: ${semanticParts.join(', ')}. Tap to open.',
+      label: '$title: $pendingBeneficiaries pending beneficiar${pendingBeneficiaries > 1 ? 'ies' : 'y'}. Tap to open.',
       button: true,
       child: InkWell(
       onTap: () => Navigator.pushNamed(context, route),
@@ -694,12 +707,8 @@ class _ValidationAlertCard extends StatelessWidget {
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Color(0xFFFFB74D))),
             const SizedBox(height: 2),
-            if (pendingAssessments > 0)
-              Text('• $pendingAssessments assessment${pendingAssessments > 1 ? 's' : ''}',
-                  style: const TextStyle(fontSize: 12, color: Color(0xFFFF9100))),
-            if (pendingBeneficiaries > 0)
-              Text('• $pendingBeneficiaries beneficiar${pendingBeneficiaries > 1 ? 'ies' : 'y'}',
-                  style: const TextStyle(fontSize: 12, color: Color(0xFFFF9100))),
+            Text('• $pendingBeneficiaries beneficiar${pendingBeneficiaries > 1 ? 'ies' : 'y'} pending',
+                style: const TextStyle(fontSize: 12, color: Color(0xFFFF9100))),
           ])),
           const Icon(Icons.chevron_right_rounded, color: Color(0xFFFF9100)),
         ]),

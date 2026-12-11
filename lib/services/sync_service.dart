@@ -38,8 +38,9 @@ class SyncService {
 
       // 1. Push offline records (native only)
       int offlinePushed = 0;
+      int offlineConflicts = 0;
       if (!kIsWeb) {
-        offlinePushed = await _pushOffline();
+        (offlinePushed, offlineConflicts) = await _pushOffline();
       }
 
       // 2. Pull from server
@@ -62,13 +63,24 @@ class SyncService {
         final syncedAt = data['synced_at'] as String? ?? DateTime.now().toIso8601String();
         await prefs.setString(AppConfig.lastSyncKey, syncedAt);
 
+        String syncMsg;
+        if (offlinePushed > 0 && beneficiaries.isEmpty && assessments.isEmpty) {
+          syncMsg = '$offlinePushed offline record${offlinePushed > 1 ? 's' : ''} uploaded successfully';
+        } else if (offlinePushed > 0) {
+          syncMsg = '$offlinePushed uploaded, ${beneficiaries.length} beneficiar${beneficiaries.length == 1 ? 'y' : 'ies'} & ${assessments.length} assessment${assessments.length == 1 ? '' : 's'} downloaded';
+        } else {
+          syncMsg = 'Synced ${beneficiaries.length} beneficiar${beneficiaries.length == 1 ? 'y' : 'ies'}, ${assessments.length} assessment${assessments.length == 1 ? '' : 's'}';
+        }
+        if (offlineConflicts > 0) {
+          syncMsg += ' • $offlineConflicts duplicate assessment${offlineConflicts > 1 ? 's' : ''} already on server — please verify with supervisor';
+        }
         return SyncResult(
           success:              true,
-          message:              'Synced ${beneficiaries.length} beneficiaries, '
-                                '${assessments.length} assessments',
+          message:              syncMsg,
           beneficiariesSynced:  beneficiaries.length,
           assessmentsSynced:    assessments.length,
           offlinePushed:        offlinePushed,
+          conflictsCount:       offlineConflicts,
           syncedAt:             syncedAt,
         );
       } else {
@@ -96,8 +108,9 @@ class SyncService {
 
     try {
       int offlinePushed = 0;
+      int offlineConflicts = 0;
       if (!kIsWeb) {
-        offlinePushed = await _pushOffline();
+        (offlinePushed, offlineConflicts) = await _pushOffline();
       }
 
       final pullResult = await _api.syncPull(since: null, barangay: barangay);
@@ -119,13 +132,24 @@ class SyncService {
         final syncedAt = data['synced_at'] as String? ?? DateTime.now().toIso8601String();
         await prefs.setString(AppConfig.lastSyncKey, syncedAt);
 
+        String syncMsgFull;
+        if (offlinePushed > 0 && beneficiaries.isEmpty && assessments.isEmpty) {
+          syncMsgFull = '$offlinePushed offline record${offlinePushed > 1 ? 's' : ''} uploaded successfully';
+        } else if (offlinePushed > 0) {
+          syncMsgFull = '$offlinePushed uploaded, ${beneficiaries.length} beneficiar${beneficiaries.length == 1 ? 'y' : 'ies'} & ${assessments.length} assessment${assessments.length == 1 ? '' : 's'} downloaded';
+        } else {
+          syncMsgFull = 'Synced ${beneficiaries.length} beneficiar${beneficiaries.length == 1 ? 'y' : 'ies'}, ${assessments.length} assessment${assessments.length == 1 ? '' : 's'}';
+        }
+        if (offlineConflicts > 0) {
+          syncMsgFull += ' • $offlineConflicts duplicate assessment${offlineConflicts > 1 ? 's' : ''} already on server — please verify with supervisor';
+        }
         return SyncResult(
           success:             true,
-          message:             'Full sync: ${beneficiaries.length} beneficiaries, '
-                               '${assessments.length} assessments',
+          message:             syncMsgFull,
           beneficiariesSynced: beneficiaries.length,
           assessmentsSynced:   assessments.length,
           offlinePushed:       offlinePushed,
+          conflictsCount:      offlineConflicts,
           syncedAt:            syncedAt,
         );
       } else {
@@ -143,11 +167,12 @@ class SyncService {
   // PUSH OFFLINE RECORDS
   // -------------------------------------------------------
 
-  Future<int> _pushOffline() async {
+  /// Returns (pushed, conflicts) — pushed = records synced, conflicts = duplicates found on server.
+  Future<(int, int)> _pushOffline() async {
     final unsyncedBenes       = await _local.getUnsyncedBeneficiaries();
     final unsyncedAssessments = await _local.getUnsyncedAssessments();
 
-    if (unsyncedBenes.isEmpty && unsyncedAssessments.isEmpty) return 0;
+    if (unsyncedBenes.isEmpty && unsyncedAssessments.isEmpty) return (0, 0);
 
     final result = await _api.syncPush(
       beneficiaries: unsyncedBenes,
@@ -185,12 +210,13 @@ class SyncService {
         }
       }
 
-      // Pull data again after push so local DB reflects the server state
-      // (z-scores, validation_status, etc.). This also clears any stale
-      // is_synced=0 rows that the server already knows about.
-      return created.length + idMap.length;
+      final conflicts = (data['results']?['conflicts'] as List?)?.length ?? 0;
+
+      // created contains all pushed records (benes + assessments).
+      // idMap is a subset for beneficiary ID mapping — don't add both.
+      return (created.length, conflicts);
     }
-    return 0;
+    return (0, 0);
   }
 
   // -------------------------------------------------------
@@ -226,6 +252,7 @@ class SyncResult {
   final int    beneficiariesSynced;
   final int    assessmentsSynced;
   final int    offlinePushed;
+  final int    conflictsCount;
   final String? syncedAt;
 
   const SyncResult({
@@ -234,6 +261,7 @@ class SyncResult {
     this.beneficiariesSynced = 0,
     this.assessmentsSynced   = 0,
     this.offlinePushed       = 0,
+    this.conflictsCount      = 0,
     this.syncedAt,
   });
 }
