@@ -6,6 +6,7 @@ import '../../services/local_db_service.dart';
 import '../../models/beneficiary_model.dart';
 import '../beneficiaries/beneficiary_detail_screen.dart';
 import '../dsp/dsp_monitoring_form_screen.dart';
+import 'opt_weighing_form_screen.dart';
 
 class ProgramsScreen extends StatefulWidget {
   const ProgramsScreen({super.key});
@@ -2719,10 +2720,17 @@ class _OptTabState extends State<_OptTab> with AutomaticKeepAliveClientMixin {
     'OW' => Colors.blue,      'OB' => Colors.purple, _ => Colors.grey,
   };
 
+  Future<void> _openWeighingForm() async {
+    final result = await Navigator.push<bool>(context,
+        MaterialPageRoute(builder: (_) => const OptWeighingFormScreen()));
+    if (result == true) _load();
+  }
+
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    return Column(children: [
+    return Stack(children: [
+      Column(children: [
       Container(
         color: const Color(0xFF1565C0),
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
@@ -2760,7 +2768,7 @@ class _OptTabState extends State<_OptTab> with AutomaticKeepAliveClientMixin {
                 : RefreshIndicator(
                     onRefresh: _load,
                     child: ListView.builder(
-                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 20),
+                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 80),
                       itemCount: _items.length,
                       itemBuilder: (_, i) {
                         final a    = _items[i];
@@ -2788,6 +2796,18 @@ class _OptTabState extends State<_OptTab> with AutomaticKeepAliveClientMixin {
                       },
                     ),
                   ),
+      ),
+    ]),
+      Positioned(
+        bottom: 16, right: 16,
+        child: FloatingActionButton.extended(
+          heroTag:         'opt_fab',
+          onPressed:       _openWeighingForm,
+          backgroundColor: const Color(0xFF1565C0),
+          foregroundColor: Colors.white,
+          icon:  const Icon(Icons.add),
+          label: const Text('Record Weight'),
+        ),
       ),
     ]);
   }
