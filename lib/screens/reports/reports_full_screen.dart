@@ -16,7 +16,6 @@ class _State extends State<ReportsFullScreen> with SingleTickerProviderStateMixi
   late TabController _tabs;
 
   int    _year    = DateTime.now().year;
-  String _period  = '';
   int    _year1   = DateTime.now().year - 1;
   int    _year2   = DateTime.now().year;
 
@@ -50,7 +49,7 @@ class _State extends State<ReportsFullScreen> with SingleTickerProviderStateMixi
       final user = context.read<AuthProvider>().user;
       final brgy = user?.isScopedToBarangay == true ? user?.barangay : null;
       final results = await Future.wait([
-        _safe(_api.getReportOpt(year: _year, period: _period.isEmpty ? null : _period, barangay: brgy)),
+        _safe(_api.getReportOpt(year: _year, period: null, barangay: brgy)),
         _safe(_api.getReportDsp(year: _year, barangay: brgy)),
         _safe(_api.getReportMns(year: _year, barangay: brgy)),
         _safe(_api.getReportOutcome(year: _year, barangay: brgy)),
@@ -87,7 +86,7 @@ class _State extends State<ReportsFullScreen> with SingleTickerProviderStateMixi
       type:      type,
       format:    format,
       year:      _year,
-      period:    _period.isEmpty ? null : _period,
+      period:    null,
       barangay:  brgy,
     );
 
@@ -115,8 +114,8 @@ class _State extends State<ReportsFullScreen> with SingleTickerProviderStateMixi
     final brgy = user?.isScopedToBarangay == true ? user?.barangay : null;
     _showSnack('Preparing eOPT export…', Colors.blue.shade700);
     final bytes = region6
-        ? await _api.downloadEoptRegion6Export(year: _year, period: _period.isEmpty ? null : _period, barangay: brgy)
-        : await _api.downloadEoptExport(year: _year, period: _period.isEmpty ? null : _period, barangay: brgy);
+        ? await _api.downloadEoptRegion6Export(year: _year, period: null, barangay: brgy)
+        : await _api.downloadEoptExport(year: _year, period: null, barangay: brgy);
     if (!mounted) return;
     if (bytes == null) { _showSnack('eOPT export failed', Colors.red.shade700); return; }
     final tmpDir  = await getTemporaryDirectory();
@@ -182,14 +181,6 @@ class _State extends State<ReportsFullScreen> with SingleTickerProviderStateMixi
             items: years.map((y) => DropdownMenuItem(value: y, child: Text('$y', style: const TextStyle(color: Colors.white)))).toList(),
             onChanged: (v) { if (v != null) { setState(() => _year = v); _loadAll(); } },
           ),
-          DropdownButton<String>(
-            value: _period.isEmpty ? 'All' : _period,
-            dropdownColor: _blue,
-            underline: const SizedBox(),
-            style: const TextStyle(color: Colors.white),
-            items: ['All', 'January', 'July'].map((p) => DropdownMenuItem(value: p, child: Text(p, style: const TextStyle(color: Colors.white)))).toList(),
-            onChanged: (v) { setState(() => _period = v == 'All' ? '' : v!); _loadAll(); },
-          ),
           const SizedBox(width: 8),
         ],
         bottom: TabBar(
@@ -238,7 +229,7 @@ class _State extends State<ReportsFullScreen> with SingleTickerProviderStateMixi
       _eoptExportBar(),
       const SizedBox(height: 12),
 
-      _sectionTitle('OPT Summary — $_year${_period.isNotEmpty ? ' · $_period' : ''}'),
+      _sectionTitle('OPT Summary — $_year'),
       const SizedBox(height: 8),
       GridView.count(
         crossAxisCount: 3, shrinkWrap: true,

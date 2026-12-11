@@ -194,6 +194,7 @@ class _BeneficiaryFormScreenState extends State<BeneficiaryFormScreen> {
     if (_dob == null) { _showError('Date of birth is required'); return; }
     if (_sex == null) { _showError('Sex is required'); return; }
     if (_barangay == null || _barangay!.isEmpty) { _showError('Barangay is required'); return; }
+    if (_motherCtrl.text.trim().isEmpty) { _showError("Mother's name is required"); return; }
 
     // Block aged-out beneficiaries (over 59 months) — skip for edits
     if (!_isEdit) {
@@ -221,7 +222,7 @@ class _BeneficiaryFormScreenState extends State<BeneficiaryFormScreen> {
       'barangay':               _barangay,
       'purok_zone':             titleCase(_purokCtrl),
       'household_no':           n(_householdNoCtrl),
-      'mother_name':            n(_motherCtrl),
+      'mother_name':            _motherCtrl.text.trim(),
       'father_name':            n(_fatherCtrl),
       'guardian_name':          n(_guardianNameCtrl),
       'guardian_relationship':  n(_guardianRelCtrl),
@@ -541,7 +542,7 @@ class _BeneficiaryFormScreenState extends State<BeneficiaryFormScreen> {
               title: 'Family Information',
               icon:  Icons.family_restroom_rounded,
               children: [
-                _buildField(_motherCtrl,      "Mother's Full Name"),
+                _buildField(_motherCtrl,      "Mother's Full Name", required: true),
                 _buildField(_fatherCtrl,      "Father's Full Name"),
                 _buildField(_guardianNameCtrl, 'Guardian Name'),
                 _buildField(_guardianRelCtrl,  'Guardian Relationship'),

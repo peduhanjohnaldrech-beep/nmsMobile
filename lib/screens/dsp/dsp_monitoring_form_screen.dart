@@ -23,8 +23,8 @@ class _DspMonitoringFormScreenState extends State<DspMonitoringFormScreen> {
 
   List<Map<String, dynamic>> _enrollments = [];
   Map<String, dynamic>?      _selected;
-  bool   _loadingEnrollments = false;
-  bool   _saving = false;
+  bool _loadingEnrollments = false;
+  bool _saving = false;
 
   @override
   void initState() {
@@ -57,6 +57,18 @@ class _DspMonitoringFormScreenState extends State<DspMonitoringFormScreen> {
     } else {
       if (mounted) setState(() => _loadingEnrollments = false);
     }
+  }
+
+  Future<void> _openPicker() async {
+    final result = await showModalBottomSheet<Map<String, dynamic>>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (_) => _EnrollmentPicker(enrollments: _enrollments),
+    );
+    if (result != null) setState(() => _selected = result);
   }
 
   Future<void> _save() async {
@@ -134,23 +146,32 @@ class _DspMonitoringFormScreenState extends State<DspMonitoringFormScreen> {
                   padding: EdgeInsets.all(12),
                   child:   CircularProgressIndicator(),
                 )),
-              ] else ...[
-                DropdownButtonFormField<Map<String, dynamic>>(
-                  value: _selected,
-                  decoration: InputDecoration(
-                    hintText: 'Select enrolled child…',
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+              ] else if (_selected != null) ...[
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const CircleAvatar(
+                    backgroundColor: Color(0xFF1565C0),
+                    child: Icon(Icons.child_care_rounded, color: Colors.white, size: 18),
                   ),
-                  items: _enrollments.map((e) => DropdownMenuItem(
-                    value: e,
-                    child: Text(
-                      '${e['last_name']}, ${e['first_name']} (${e['barangay']})',
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  )).toList(),
-                  onChanged: (v) => setState(() => _selected = v),
-                  validator: (_) => _selected == null ? 'Select a child' : null,
+                  title: Text('${_selected!['last_name']}, ${_selected!['first_name']}',
+                      style: const TextStyle(fontWeight: FontWeight.w600)),
+                  subtitle: Text('${_selected!['barangay']}  •  ${_selected!['intervention_type'] ?? 'DSP'}'),
+                  trailing: TextButton(
+                    onPressed: () => setState(() => _selected = null),
+                    child: const Text('Change'),
+                  ),
+                ),
+              ] else ...[
+                OutlinedButton.icon(
+                  onPressed: _enrollments.isEmpty ? null : _openPicker,
+                  icon: const Icon(Icons.search),
+                  label: Text(_enrollments.isEmpty
+                      ? 'No enrolled children'
+                      : 'Select child (${_enrollments.length} enrolled)'),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
                 ),
               ],
             ],
@@ -206,6 +227,82 @@ class _DspMonitoringFormScreenState extends State<DspMonitoringFormScreen> {
           const SizedBox(height: 32),
         ]),
       ),
+    );
+  }
+}
+
+// ── Enrollment picker bottom sheet ──────────────────────────
+class _EnrollmentPicker extends StatefulWidget {
+  final List<Map<String, dynamic>> enrollments;
+  const _EnrollmentPicker({required this.enrollments});
+
+  @override
+  State<_EnrollmentPicker> createState() => _EnrollmentPickerState();
+}
+
+class _EnrollmentPickerState extends State<_EnrollmentPicker> {
+  final _ctrl = TextEditingController();
+  String _q = '';
+
+  List<Map<String, dynamic>> get _filtered => _q.isEmpty
+      ? widget.enrollments
+      : widget.enrollments.where((e) {
+          final name = '${e['last_name']} ${e['first_name']} ${e['barangay']}'.toLowerCase();
+          return name.contains(_q.toLowerCase());
+        }).toList();
+
+  @override
+  void dispose() { _ctrl.dispose(); super.dispose(); }
+
+  @override
+  Widget build(BuildContext context) {
+    return DraggableScrollableSheet(
+      initialChildSize: 0.75,
+      minChildSize: 0.5,
+      maxChildSize: 0.95,
+      expand: false,
+      builder: (_, scrollCtrl) => Column(children: [
+        const SizedBox(height: 8),
+        Container(width: 40, height: 4,
+            decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2))),
+        const SizedBox(height: 12),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: TextField(
+            controller: _ctrl,
+            autofocus: true,
+            decoration: InputDecoration(
+              hintText: 'Search child name or barangay…',
+              prefixIcon: const Icon(Icons.search),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            ),
+            onChanged: (v) => setState(() => _q = v),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Expanded(
+          child: _filtered.isEmpty
+              ? const Center(child: Text('No results', style: TextStyle(color: Colors.grey)))
+              : ListView.builder(
+                  controller: scrollCtrl,
+                  itemCount: _filtered.length,
+                  itemBuilder: (_, i) {
+                    final e = _filtered[i];
+                    return ListTile(
+                      leading: const CircleAvatar(
+                        backgroundColor: Color(0xFF1565C0),
+                        child: Icon(Icons.child_care_rounded, color: Colors.white, size: 18),
+                      ),
+                      title: Text('${e['last_name']}, ${e['first_name']}',
+                          style: const TextStyle(fontWeight: FontWeight.w600)),
+                      subtitle: Text('${e['barangay']}  •  ${e['intervention_type'] ?? 'DSP'}'),
+                      onTap: () => Navigator.pop(context, e),
+                    );
+                  },
+                ),
+        ),
+      ]),
     );
   }
 }

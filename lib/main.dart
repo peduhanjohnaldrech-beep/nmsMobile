@@ -297,9 +297,11 @@ class _MainShellState extends State<MainShell> {
   bool _isOffline  = false;
   bool _autoSyncing = false;
 
+  final _homeKey = GlobalKey<HomeScreenState>();
+
   // Pages shown in IndexedStack — NOT static/const so each MainShell owns its instances
-  final _pages = [
-    const HomeScreen(),
+  late final _pages = [
+    HomeScreen(key: _homeKey),
     const BeneficiaryListScreen(),
     const AssessmentListScreen(),
     const ProgramsScreen(),
@@ -374,6 +376,7 @@ class _MainShellState extends State<MainShell> {
 
   void _navigate(int idx) {
     setState(() => _index = idx);
+    if (idx == 0) _homeKey.currentState?.reload();
     Navigator.pop(context); // close drawer
   }
 
