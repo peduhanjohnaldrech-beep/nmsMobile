@@ -335,7 +335,10 @@ class _MainShellState extends State<MainShell> {
       final isOnline = !results.contains(ConnectivityResult.none);
       if (mounted) setState(() => _isOffline = !isOnline);
       if (isOnline && _wasOffline && !_autoSyncing) {
-        _autoSync();
+        // Small delay to let the connection stabilise before syncing
+        Future.delayed(const Duration(seconds: 3), () {
+          if (mounted && !_autoSyncing) _autoSync();
+        });
       }
       _wasOffline = !isOnline;
     });
