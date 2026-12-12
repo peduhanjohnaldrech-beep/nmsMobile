@@ -607,9 +607,16 @@ class LocalDbService {
 
   Future<int> getUnsyncedCount() async {
     if (kIsWeb) return 0;
-    final benes      = await getUnsyncedBeneficiaries();
+    final benes       = await getUnsyncedBeneficiaries();
     final assessments = await getUnsyncedAssessments();
     return benes.length + assessments.length;
+  }
+
+  Future<(int benes, int assessments)> getUnsyncedCounts() async {
+    if (kIsWeb) return (0, 0);
+    final benes       = await getUnsyncedBeneficiaries();
+    final assessments = await getUnsyncedAssessments();
+    return (benes.length, assessments.length);
   }
 
   Future<void> markBeneficiarySynced(String localId, int serverId) async {

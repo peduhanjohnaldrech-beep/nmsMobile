@@ -336,7 +336,7 @@ class ApiService {
     final res = await http
         .get(uri, headers: await _headers())
         .timeout(const Duration(seconds: 60));
-    return _decode(res);
+    return _decode(res, redirectOn401: false);
   }
 
   Future<Map<String, dynamic>> syncPush({
@@ -354,7 +354,7 @@ class ApiService {
           }),
         )
         .timeout(const Duration(seconds: 60));
-    return _decode(res);
+    return _decode(res, redirectOn401: false);
   }
 
   // -------------------------------------------------------
@@ -1076,12 +1076,12 @@ class ApiService {
   // HELPERS
   // -------------------------------------------------------
 
-  Map<String, dynamic> _decode(http.Response res) {
-    // Any 401 means token missing or expired — clear and redirect to login
+  Map<String, dynamic> _decode(http.Response res, {bool redirectOn401 = true}) {
+    // Any 401 means token missing or expired
     if (res.statusCode == 401) {
       _storage.delete(key: AppConfig.tokenKey);
       _token = null;
-      if (!_redirectingToLogin) {
+      if (redirectOn401 && !_redirectingToLogin) {
         _redirectingToLogin = true;
         final ctx = navigatorKey.currentContext;
         if (ctx != null) {

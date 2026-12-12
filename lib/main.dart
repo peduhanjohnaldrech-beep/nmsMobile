@@ -360,7 +360,26 @@ class _MainShellState extends State<MainShell> {
     final brgy   = user.isScopedToBarangay ? user.barangay : null;
     final result = await _sync.sync(barangay: brgy);
     _autoSyncing = false;
-    if (mounted) {
+    if (!mounted) return;
+    final sessionExpired = !result.success &&
+        (result.message.contains('Session expired') || result.message.contains('expired'));
+    if (sessionExpired) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Session expired. Please log in again.'),
+          backgroundColor: Colors.red,
+          duration: const Duration(seconds: 6),
+          action: SnackBarAction(
+            label: 'Log In',
+            textColor: Colors.white,
+            onPressed: () {
+              context.read<AuthProvider>().logout();
+              Navigator.pushReplacementNamed(context, '/login');
+            },
+          ),
+        ),
+      );
+    } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(result.success ? 'Auto-sync complete: ${result.message}' : 'Auto-sync failed: ${result.message}'),

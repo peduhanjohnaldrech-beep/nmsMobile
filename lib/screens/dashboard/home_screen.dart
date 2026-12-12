@@ -24,10 +24,12 @@ class HomeScreenState extends State<HomeScreen> {
   final _local = LocalDbService();
   final _api   = ApiService();
 
-  bool    _syncing        = false;
-  int     _totalBene      = 0;
-  int     _uwCount        = 0;
-  int     _unsyncedCount  = 0;
+  bool    _syncing           = false;
+  int     _totalBene         = 0;
+  int     _uwCount           = 0;
+  int     _unsyncedCount     = 0;
+  int     _unsyncedBenes     = 0;
+  int     _unsyncedAssess    = 0;
   String? _lastSyncAt;
   List<BeneficiaryModel> _recent = [];
   Timer?  _syncCountTimer;
@@ -44,8 +46,12 @@ class HomeScreenState extends State<HomeScreen> {
 
   Future<void> _refreshSyncCount() async {
     if (kIsWeb) return;
-    final unsynced = await _local.getUnsyncedCount();
-    if (mounted) setState(() => _unsyncedCount = unsynced);
+    final (b, a) = await _local.getUnsyncedCounts();
+    if (mounted) setState(() {
+      _unsyncedBenes  = b;
+      _unsyncedAssess = a;
+      _unsyncedCount  = b + a;
+    });
   }
 
   @override
@@ -91,15 +97,17 @@ class HomeScreenState extends State<HomeScreen> {
 
     final total    = await _local.countBeneficiaries(barangay: brgy);
     final uw       = await _local.countByStatus('UW',  barangay: brgy);
-    final unsynced = await _local.getUnsyncedCount();
+    final (b, a)   = await _local.getUnsyncedCounts();
     final lastSync = await _sync.getLastSyncTime();
 
     if (mounted) {
       setState(() {
-        _totalBene     = total;
-        _uwCount       = uw;
-        _unsyncedCount = unsynced;
-        _lastSyncAt    = lastSync;
+        _totalBene      = total;
+        _uwCount        = uw;
+        _unsyncedBenes  = b;
+        _unsyncedAssess = a;
+        _unsyncedCount  = b + a;
+        _lastSyncAt     = lastSync;
       });
     }
   }
@@ -267,7 +275,11 @@ class HomeScreenState extends State<HomeScreen> {
                       const SizedBox(width: 8),
                       _MiniStatCard(
                         label: 'Unsynced',
-                        value: _unsyncedCount.toString(),
+                        value: _unsyncedCount == 0
+                            ? '0'
+                            : (_unsyncedBenes > 0 && _unsyncedAssess > 0)
+                                ? '${_unsyncedBenes}B+${_unsyncedAssess}A'
+                                : _unsyncedCount.toString(),
                         icon:  Icons.cloud_upload_rounded,
                         color: _unsyncedCount > 0 ? Colors.amber : Colors.green,
                       ),

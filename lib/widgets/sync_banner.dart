@@ -5,6 +5,8 @@ import 'package:intl/intl.dart';
 /// or a "last synced at..." success message.
 class SyncBanner extends StatelessWidget {
   final int     unsyncedCount;
+  final int     unsyncedBenes;
+  final int     unsyncedAssess;
   final String? lastSyncAt;
   final bool    syncing;
   final VoidCallback? onSyncTap;
@@ -12,6 +14,8 @@ class SyncBanner extends StatelessWidget {
   const SyncBanner({
     super.key,
     required this.unsyncedCount,
+    this.unsyncedBenes  = 0,
+    this.unsyncedAssess = 0,
     this.lastSyncAt,
     this.syncing = false,
     this.onSyncTap,
@@ -30,10 +34,14 @@ class SyncBanner extends StatelessWidget {
     }
 
     if (unsyncedCount > 0) {
+      final parts = <String>[];
+      if (unsyncedBenes  > 0) parts.add('$unsyncedBenes beneficiar${unsyncedBenes  == 1 ? 'y' : 'ies'}');
+      if (unsyncedAssess > 0) parts.add('$unsyncedAssess assessment${unsyncedAssess == 1 ? '' : 's'}');
+      final label = parts.isNotEmpty ? parts.join(', ') : '$unsyncedCount record${unsyncedCount == 1 ? '' : 's'}';
       return _buildBanner(
         context,
         icon:    Icons.cloud_off_rounded,
-        message: '$unsyncedCount record${unsyncedCount > 1 ? 's' : ''} waiting to sync',
+        message: '$label waiting to sync',
         color:   Colors.orange,
         action:  onSyncTap != null
             ? TextButton(

@@ -282,17 +282,19 @@ class _BeneficiaryFormScreenState extends State<BeneficiaryFormScreen> {
               setState(() => _saving = false);
               return;
             }
-            final localId = const Uuid().v4();
-            final now     = DateTime.now().toIso8601String();
-            await _local.insertOfflineBeneficiary({
+            final localId  = const Uuid().v4();
+            final tempId   = DateTime.now().millisecondsSinceEpoch;
+            final now      = DateTime.now().toIso8601String();
+            final savedMap = <String, dynamic>{
               ...data,
-              'id':                DateTime.now().millisecondsSinceEpoch,
+              'id':                tempId,
               'local_id':          localId,
               'created_at':        now,
               'updated_at':        now,
               'validation_status': 'pending',
-            });
-            _promptRecordAssessment(null);
+            };
+            await _local.insertOfflineBeneficiary(savedMap);
+            _promptRecordAssessment(BeneficiaryModel.fromJson(savedMap));
           }
         } else {
           _showError('No internet connection.');
@@ -314,17 +316,19 @@ class _BeneficiaryFormScreenState extends State<BeneficiaryFormScreen> {
               setState(() => _saving = false);
               return;
             }
-            final localId = const Uuid().v4();
-            final now     = DateTime.now().toIso8601String();
-            await _local.insertOfflineBeneficiary({
+            final localId  = const Uuid().v4();
+            final tempId   = DateTime.now().millisecondsSinceEpoch;
+            final now      = DateTime.now().toIso8601String();
+            final savedMap = <String, dynamic>{
               ...data,
-              'id':                DateTime.now().millisecondsSinceEpoch,
+              'id':                tempId,
               'local_id':          localId,
               'created_at':        now,
               'updated_at':        now,
               'validation_status': 'pending',
-            });
-            _promptRecordAssessment(null);
+            };
+            await _local.insertOfflineBeneficiary(savedMap);
+            _promptRecordAssessment(BeneficiaryModel.fromJson(savedMap));
           }
         } catch (localErr) {
           _showError('Error: $localErr');
