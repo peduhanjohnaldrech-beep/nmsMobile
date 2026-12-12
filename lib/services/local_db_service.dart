@@ -253,6 +253,7 @@ class LocalDbService {
     String? statusFilter,
     String? sourceFilter,
     bool hideAgedOut = false,
+    int? noAssessmentYear,
     int page    = 1,
     int perPage = 30,
   }) async {
@@ -281,6 +282,10 @@ class LocalDbService {
     if (sourceFilter != null && sourceFilter != 'All') {
       where.add('b.source = ?');
       args.add(sourceFilter);
+    }
+    if (noAssessmentYear != null) {
+      where.add('NOT EXISTS (SELECT 1 FROM assessments a2 WHERE a2.beneficiary_id = b.id AND a2.assessment_year = ?)');
+      args.add(noAssessmentYear);
     }
 
     // Build query with latest assessment status joined in
@@ -369,6 +374,17 @@ class LocalDbService {
       WHERE b.id = ?
     ''', [id]);
     return rows.isNotEmpty ? rows.first : null;
+  }
+
+  Future<bool> localDuplicateExists(String firstName, String lastName, String dob) async {
+    if (kIsWeb) return false;
+    final database = await db;
+    final rows = await database.rawQuery(
+      'SELECT COUNT(*) AS cnt FROM beneficiaries '
+      'WHERE LOWER(first_name) = LOWER(?) AND LOWER(last_name) = LOWER(?) AND date_of_birth = ?',
+      [firstName, lastName, dob],
+    );
+    return (rows.first['cnt'] as int) > 0;
   }
 
   Future<int> insertOfflineBeneficiary(Map<String, dynamic> data) async {

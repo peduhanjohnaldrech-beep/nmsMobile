@@ -160,6 +160,7 @@ class _BeneficiaryListScreenState extends State<BeneficiaryListScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Beneficiaries'),
+        leading: Navigator.canPop(context) ? const BackButton() : null,
         actions: [
           IconButton(
             icon:    const Icon(Icons.refresh_rounded),

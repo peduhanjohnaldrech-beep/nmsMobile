@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../config/app_config.dart';
@@ -17,6 +18,13 @@ class _LoginScreenState extends State<LoginScreen>
   final _passCtrl = TextEditingController();
   bool   _obscure     = true;
   String _currentUrl  = AppConfig.defaultBaseUrl;
+
+  static const int _maxAttempts    = 5;
+  static const int _lockoutMinutes = 5;
+  int       _failedAttempts = 0;
+  DateTime? _lockUntil;
+  Timer?    _lockTimer;
+  int       _lockSecondsLeft = 0;
 
   late final AnimationController _animCtrl;
   late final Animation<double>   _fadeAnim;
@@ -42,24 +50,55 @@ class _LoginScreenState extends State<LoginScreen>
 
   @override
   void dispose() {
+    _lockTimer?.cancel();
     _animCtrl.dispose();
     _userCtrl.dispose();
     _passCtrl.dispose();
     super.dispose();
   }
 
+  bool get _isLockedOut =>
+      _lockUntil != null && DateTime.now().isBefore(_lockUntil!);
+
+  void _startLockout() {
+    _lockUntil      = DateTime.now().add(Duration(minutes: _lockoutMinutes));
+    _lockSecondsLeft = _lockoutMinutes * 60;
+    _lockTimer?.cancel();
+    _lockTimer = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted) { t.cancel(); return; }
+      final left = _lockUntil!.difference(DateTime.now()).inSeconds;
+      if (left <= 0) {
+        t.cancel();
+        setState(() {
+          _failedAttempts  = 0;
+          _lockUntil       = null;
+          _lockSecondsLeft = 0;
+        });
+      } else {
+        setState(() => _lockSecondsLeft = left);
+      }
+    });
+  }
+
   Future<void> _submit() async {
+    if (_isLockedOut) return;
     if (!_formKey.currentState!.validate()) return;
     final auth    = context.read<AuthProvider>();
     final success = await auth.login(_userCtrl.text.trim(), _passCtrl.text);
     if (!mounted) return;
     if (success) {
+      _failedAttempts = 0;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) Navigator.pushReplacementNamed(context, '/home');
       });
     } else if (auth.pendingOtpToken != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) Navigator.pushNamed(context, '/otp-verify');
+      });
+    } else {
+      setState(() {
+        _failedAttempts++;
+        if (_failedAttempts >= _maxAttempts) _startLockout();
       });
     }
   }
@@ -309,8 +348,8 @@ class _LoginScreenState extends State<LoginScreen>
                                               : null,
                                     ),
 
-                                    // Error message
-                                    if (auth.error != null) ...[
+                                    // Lockout / error message
+                                    if (_isLockedOut || auth.error != null || _failedAttempts > 0) ...[
                                       const SizedBox(height: 14),
                                       Container(
                                         padding: const EdgeInsets.symmetric(
@@ -323,12 +362,23 @@ class _LoginScreenState extends State<LoginScreen>
                                         ),
                                         child: Row(
                                           children: [
-                                            const Icon(Icons.error_outline,
-                                                color: Color(0xFFFF4757), size: 18),
+                                            Icon(
+                                              _isLockedOut
+                                                  ? Icons.lock_clock_outlined
+                                                  : Icons.error_outline,
+                                              color: const Color(0xFFFF4757),
+                                              size: 18,
+                                            ),
                                             const SizedBox(width: 8),
                                             Expanded(
                                               child: Text(
-                                                auth.error!,
+                                                _isLockedOut
+                                                    ? 'Too many failed attempts. Try again in '
+                                                      '${_lockSecondsLeft ~/ 60}m ${_lockSecondsLeft % 60}s.'
+                                                    : auth.error != null
+                                                        ? '${auth.error!}'
+                                                          '${_failedAttempts > 1 ? '  (${_maxAttempts - _failedAttempts} attempt${_maxAttempts - _failedAttempts == 1 ? '' : 's'} remaining)' : ''}'
+                                                        : '',
                                                 style: const TextStyle(
                                                   color:    Color(0xFFFF6B7A),
                                                   fontSize: 12,
@@ -346,7 +396,7 @@ class _LoginScreenState extends State<LoginScreen>
                                     SizedBox(
                                       height: 52,
                                       child: ElevatedButton(
-                                        onPressed: auth.loading ? null : _submit,
+                                        onPressed: (auth.loading || _isLockedOut) ? null : _submit,
                                         style: ElevatedButton.styleFrom(
                                           backgroundColor: const Color(0xFF00C6FF),
                                           foregroundColor: const Color(0xFF060D1F),

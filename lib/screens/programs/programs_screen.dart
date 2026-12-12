@@ -117,6 +117,15 @@ class _DspTabState extends State<_DspTab> with AutomaticKeepAliveClientMixin {
   Map<String, dynamic> _counts = {};
 
   final _years = List.generate(DateTime.now().year - 2024, (i) => DateTime.now().year + 1 - i);
+  final _searchCtrl = TextEditingController();
+  String _search = '';
+
+  List<dynamic> get _filtered => _search.isEmpty ? _items
+      : _items.where((e) {
+          final q = _search.toLowerCase();
+          return '${e['last_name']} ${e['first_name']}'.toLowerCase().contains(q)
+              || (e['barangay'] ?? '').toString().toLowerCase().contains(q);
+        }).toList();
 
   @override
   void initState() { super.initState(); _load(); }
@@ -205,22 +214,26 @@ class _DspTabState extends State<_DspTab> with AutomaticKeepAliveClientMixin {
         Container(
           color: const Color(0xFF1565C0),
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-          child: Row(children: [
-            Expanded(child: _DropdownFilter<int>(
-              hint: 'Year', value: _year,
-              items: _years.map((y) => DropdownMenuItem(value: y, child: Text(y.toString()))).toList(),
-              onChanged: (v) { if (v != null) setState(() => _year = v); _load(); },
-            )),
-            const SizedBox(width: 8),
-            Expanded(child: _DropdownFilter<String>(
-              hint: 'All Status', value: _status,
-              items: const [
-                DropdownMenuItem(value: 'Active',    child: Text('Active')),
-                DropdownMenuItem(value: 'Completed', child: Text('Completed')),
-                DropdownMenuItem(value: 'Dropped',   child: Text('Dropped')),
-              ],
-              onChanged: (v) { setState(() => _status = v); _load(); },
-            )),
+          child: Column(children: [
+            Row(children: [
+              Expanded(child: _DropdownFilter<int>(
+                hint: 'Year', value: _year,
+                items: _years.map((y) => DropdownMenuItem(value: y, child: Text(y.toString()))).toList(),
+                onChanged: (v) { if (v != null) setState(() => _year = v); _load(); },
+              )),
+              const SizedBox(width: 8),
+              Expanded(child: _DropdownFilter<String>(
+                hint: 'All Status', value: _status,
+                items: const [
+                  DropdownMenuItem(value: 'Active',    child: Text('Active')),
+                  DropdownMenuItem(value: 'Completed', child: Text('Completed')),
+                  DropdownMenuItem(value: 'Dropped',   child: Text('Dropped')),
+                ],
+                onChanged: (v) { setState(() => _status = v); _load(); },
+              )),
+            ]),
+            const SizedBox(height: 8),
+            _SearchBar(controller: _searchCtrl, onChanged: (v) => setState(() => _search = v)),
           ]),
         ),
         // Count chips + actions
@@ -252,15 +265,15 @@ class _DspTabState extends State<_DspTab> with AutomaticKeepAliveClientMixin {
         Expanded(
           child: _loading
               ? const Center(child: CircularProgressIndicator())
-              : _items.isEmpty
-                  ? _emptyState(Icons.restaurant_outlined, 'No DSP enrollments for $_year')
+              : _filtered.isEmpty
+                  ? _emptyState(Icons.restaurant_outlined, _items.isEmpty ? 'No DSP enrollments for $_year' : 'No results for "$_search"')
                   : RefreshIndicator(
                       onRefresh: _load,
                       child: ListView.builder(
                         padding: const EdgeInsets.fromLTRB(12, 8, 12, 90),
-                        itemCount: _items.length,
+                        itemCount: _filtered.length,
                         itemBuilder: (_, i) {
-                          final e      = _items[i];
+                          final e      = _filtered[i];
                           final status = e['status'] ?? 'Active';
                           final isActive = status == 'Active';
                           return Card(
@@ -658,6 +671,16 @@ class _MnsTabState extends State<_MnsTab> with AutomaticKeepAliveClientMixin {
   String _round   = 'April';
   bool   _loading = false;
 
+  final _searchCtrl = TextEditingController();
+  String _search = '';
+
+  List<dynamic> _applySearch(List<dynamic> list) => _search.isEmpty ? list
+      : list.where((e) {
+          final q = _search.toLowerCase();
+          return '${e['last_name']} ${e['first_name']}'.toLowerCase().contains(q)
+              || (e['barangay'] ?? '').toString().toLowerCase().contains(q);
+        }).toList();
+
   List<dynamic> _vitAItems         = [];
   List<dynamic> _vitAEligible      = [];
   List<dynamic> _mnpItems          = [];
@@ -767,22 +790,26 @@ class _MnsTabState extends State<_MnsTab> with AutomaticKeepAliveClientMixin {
       Container(
         color: const Color(0xFF1565C0),
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-        child: Row(children: [
-          Expanded(child: _DropdownFilter<int>(
-            hint: 'Year', value: _year,
-            items: List.generate(DateTime.now().year - 2024, (i) => DateTime.now().year + 1 - i)
-                .map((y) => DropdownMenuItem(value: y, child: Text(y.toString()))).toList(),
-            onChanged: (v) { if (v != null) setState(() => _year = v); _load(); },
-          )),
-          const SizedBox(width: 8),
-          Expanded(child: _DropdownFilter<String>(
-            hint: 'Round', value: _round,
-            items: const [
-              DropdownMenuItem(value: 'April',   child: Text('April')),
-              DropdownMenuItem(value: 'October', child: Text('October')),
-            ],
-            onChanged: (v) { if (v != null) setState(() => _round = v); _load(); },
-          )),
+        child: Column(children: [
+          Row(children: [
+            Expanded(child: _DropdownFilter<int>(
+              hint: 'Year', value: _year,
+              items: List.generate(DateTime.now().year - 2024, (i) => DateTime.now().year + 1 - i)
+                  .map((y) => DropdownMenuItem(value: y, child: Text(y.toString()))).toList(),
+              onChanged: (v) { if (v != null) setState(() => _year = v); _load(); },
+            )),
+            const SizedBox(width: 8),
+            Expanded(child: _DropdownFilter<String>(
+              hint: 'Round', value: _round,
+              items: const [
+                DropdownMenuItem(value: 'April',   child: Text('April')),
+                DropdownMenuItem(value: 'October', child: Text('October')),
+              ],
+              onChanged: (v) { if (v != null) setState(() => _round = v); _load(); },
+            )),
+          ]),
+          const SizedBox(height: 8),
+          _SearchBar(controller: _searchCtrl, onChanged: (v) => setState(() => _search = v)),
         ]),
       ),
       // ── Supplement selector chips ────────────────────────
@@ -831,7 +858,7 @@ class _MnsTabState extends State<_MnsTab> with AutomaticKeepAliveClientMixin {
     switch (_activeMns) {
       case 'defaulters':
         return _MnsDefaulterTab(
-          items: _defaulterItems,
+          items: _applySearch(_defaulterItems),
           onRefresh: _load,
           onRecord: (bene, type) => _showRecordModal(type, initialBeneficiary: bene),
           onReason: (id, supplement, reason) async {
@@ -843,7 +870,7 @@ class _MnsTabState extends State<_MnsTab> with AutomaticKeepAliveClientMixin {
         );
       case 'mnp':
         return _MnsSubTab(
-          type: 'mnp', items: _mnpItems, notYetItems: _mnpNotYet,
+          type: 'mnp', items: _applySearch(_mnpItems), notYetItems: _applySearch(_mnpNotYet),
           heroTag: 'fab_mnp',
           emptyMsg: 'No MNP records for $_year',
           icon: Icons.medication_outlined, color: Colors.purple,
@@ -862,7 +889,7 @@ class _MnsTabState extends State<_MnsTab> with AutomaticKeepAliveClientMixin {
         );
       case 'lnssq':
         return _MnsSubTab(
-          type: 'lnssq', items: _lnsSqItems, notYetItems: _lnsNotYet,
+          type: 'lnssq', items: _applySearch(_lnsSqItems), notYetItems: _applySearch(_lnsNotYet),
           heroTag: 'fab_lnssq',
           emptyMsg: 'No LNS-SQ records for $_year',
           icon: Icons.local_dining_outlined, color: Colors.teal,
@@ -884,7 +911,7 @@ class _MnsTabState extends State<_MnsTab> with AutomaticKeepAliveClientMixin {
         );
       default: // 'vitamina'
         return _MnsSubTab(
-          type: 'vitamina', items: _vitAItems, notYetItems: _vitAEligible,
+          type: 'vitamina', items: _applySearch(_vitAItems), notYetItems: _applySearch(_vitAEligible),
           heroTag: 'fab_vita',
           emptyMsg: 'No Vitamin A records for $_round $_year',
           icon: Icons.vaccines, color: Colors.orange,
@@ -946,11 +973,17 @@ class _MnsSubTab extends StatelessWidget {
     final total   = notYetItems.length + items.length;
     final given   = items.length;
 
-    // Two separate sorted lists
-    final pendingRows  = notYetItems.map((r) => Map<String, dynamic>.from(r)).toList()
-      ..sort((a, b) => (a['last_name']?.toString() ?? '').compareTo(b['last_name']?.toString() ?? ''));
-    final recordedRows = items.map((r) => Map<String, dynamic>.from(r)).toList()
-      ..sort((a, b) => (a['last_name']?.toString() ?? '').compareTo(b['last_name']?.toString() ?? ''));
+    // Two separate sorted lists (case-insensitive)
+    int _cmp(dynamic a, dynamic b) {
+      final la = (a['last_name']?.toString() ?? '').toLowerCase();
+      final lb = (b['last_name']?.toString() ?? '').toLowerCase();
+      final c  = la.compareTo(lb);
+      if (c != 0) return c;
+      return (a['first_name']?.toString() ?? '').toLowerCase()
+          .compareTo((b['first_name']?.toString() ?? '').toLowerCase());
+    }
+    final pendingRows  = notYetItems.map((r) => Map<String, dynamic>.from(r)).toList()..sort(_cmp);
+    final recordedRows = items.map((r) => Map<String, dynamic>.from(r)).toList()..sort(_cmp);
 
     return Stack(children: [
       RefreshIndicator(
@@ -2698,6 +2731,54 @@ class _DropdownFilter<T> extends StatelessWidget {
   );
 }
 
+class _SearchBar extends StatefulWidget {
+  final TextEditingController controller;
+  final ValueChanged<String>  onChanged;
+  const _SearchBar({required this.controller, required this.onChanged});
+  @override State<_SearchBar> createState() => _SearchBarState();
+}
+
+class _SearchBarState extends State<_SearchBar> {
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_rebuild);
+  }
+
+  void _rebuild() => setState(() {});
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_rebuild);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: 38,
+    decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(10)),
+    child: TextField(
+      controller: widget.controller,
+      onChanged: widget.onChanged,
+      style: const TextStyle(color: Colors.white, fontSize: 13),
+      decoration: InputDecoration(
+        hintText: 'Search by name or barangay…',
+        hintStyle: const TextStyle(color: Colors.white54, fontSize: 13),
+        prefixIcon: const Icon(Icons.search, color: Colors.white54, size: 18),
+        suffixIcon: widget.controller.text.isNotEmpty
+            ? IconButton(
+                icon: const Icon(Icons.close, color: Colors.white54, size: 16),
+                onPressed: () { widget.controller.clear(); widget.onChanged(''); },
+                padding: EdgeInsets.zero,
+              )
+            : null,
+        border: InputBorder.none,
+        contentPadding: const EdgeInsets.symmetric(vertical: 10),
+      ),
+    ),
+  );
+}
+
 // ─────────────────────────────────────────────────────────
 // OPT TAB
 // ─────────────────────────────────────────────────────────
@@ -2718,6 +2799,16 @@ class _OptTabState extends State<_OptTab> with AutomaticKeepAliveClientMixin {
 
   static const _periods = ['','January','February','March','April','May','June',
                             'July','August','September','October','November','December'];
+
+  final _searchCtrl = TextEditingController();
+  String _search = '';
+
+  List<dynamic> get _filtered => _search.isEmpty ? _items
+      : _items.where((e) {
+          final q = _search.toLowerCase();
+          return '${e['last_name']} ${e['first_name']}'.toLowerCase().contains(q)
+              || (e['barangay'] ?? '').toString().toLowerCase().contains(q);
+        }).toList();
 
   @override void initState() { super.initState(); _load(); }
 
@@ -2757,19 +2848,23 @@ class _OptTabState extends State<_OptTab> with AutomaticKeepAliveClientMixin {
       Container(
         color: const Color(0xFF1565C0),
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-        child: Row(children: [
-          Expanded(child: _DropdownFilter<int>(
-            hint: 'Year', value: _year,
-            items: List.generate(DateTime.now().year - 2024, (i) => DateTime.now().year + 1 - i)
-                .map((y) => DropdownMenuItem(value: y, child: Text(y.toString()))).toList(),
-            onChanged: (v) { if (v != null) setState(() => _year = v); _load(); },
-          )),
-          const SizedBox(width: 8),
-          Expanded(child: _DropdownFilter<String>(
-            hint: 'All Periods', value: _period.isEmpty ? null : _period,
-            items: _periods.skip(1).map((p) => DropdownMenuItem(value: p, child: Text(p))).toList(),
-            onChanged: (v) { setState(() => _period = v ?? ''); _load(); },
-          )),
+        child: Column(children: [
+          Row(children: [
+            Expanded(child: _DropdownFilter<int>(
+              hint: 'Year', value: _year,
+              items: List.generate(DateTime.now().year - 2024, (i) => DateTime.now().year + 1 - i)
+                  .map((y) => DropdownMenuItem(value: y, child: Text(y.toString()))).toList(),
+              onChanged: (v) { if (v != null) setState(() => _year = v); _load(); },
+            )),
+            const SizedBox(width: 8),
+            Expanded(child: _DropdownFilter<String>(
+              hint: 'All Periods', value: _period.isEmpty ? null : _period,
+              items: _periods.skip(1).map((p) => DropdownMenuItem(value: p, child: Text(p))).toList(),
+              onChanged: (v) { setState(() => _period = v ?? ''); _load(); },
+            )),
+          ]),
+          const SizedBox(height: 8),
+          _SearchBar(controller: _searchCtrl, onChanged: (v) => setState(() => _search = v)),
         ]),
       ),
       if (_counts.isNotEmpty)
@@ -2786,15 +2881,15 @@ class _OptTabState extends State<_OptTab> with AutomaticKeepAliveClientMixin {
       Expanded(
         child: _loading
             ? const Center(child: CircularProgressIndicator())
-            : _items.isEmpty
-                ? _emptyState(Icons.monitor_weight_outlined, 'No OPT assessments for $_year')
+            : _filtered.isEmpty
+                ? _emptyState(Icons.monitor_weight_outlined, _items.isEmpty ? 'No OPT assessments for $_year' : 'No results for "$_search"')
                 : RefreshIndicator(
                     onRefresh: _load,
                     child: ListView.builder(
                       padding: const EdgeInsets.fromLTRB(12, 8, 12, 80),
-                      itemCount: _items.length,
+                      itemCount: _filtered.length,
                       itemBuilder: (_, i) {
-                        final a    = _items[i];
+                        final a    = _filtered[i];
                         final name = '${a['last_name']}, ${a['first_name']}';
                         final ns   = a['nutritional_status'] ?? '';
                         return Card(

@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
@@ -99,7 +100,8 @@ class _BeneficiaryFormScreenState extends State<BeneficiaryFormScreen> {
     _isIP                 = b?.isIP  ?? false;
 
     if (b?.dateOfBirth != null && b!.dateOfBirth.isNotEmpty) {
-      _dob = DateTime.tryParse(b.dateOfBirth);
+      final parsed = DateTime.tryParse(b.dateOfBirth);
+      if (parsed != null) _dob = DateTime(parsed.year, parsed.month, parsed.day);
     }
     _loadBarangays();
   }
@@ -164,25 +166,29 @@ class _BeneficiaryFormScreenState extends State<BeneficiaryFormScreen> {
       ),
     );
     if (picked != null) {
-      setState(() => _dob = picked);
+      // Normalize to local midnight to avoid UTC offset shifting the date
+      setState(() => _dob = DateTime(picked.year, picked.month, picked.day));
       _checkDuplicate();
     }
   }
 
   Future<void> _checkDuplicate() async {
     if (_isEdit) return;
-    final fn = _firstNameCtrl.text.trim();
-    final ln = _lastNameCtrl.text.trim();
-    if (fn.isEmpty || ln.isEmpty || _dob == null) return;
+    final fn  = _firstNameCtrl.text.trim();
+    final ln  = _lastNameCtrl.text.trim();
+    final dob = _dob == null ? null : DateFormat('yyyy-MM-dd').format(_dob!);
+    if (fn.isEmpty || ln.isEmpty || dob == null) return;
     try {
-      final res = await _api.checkDuplicate(
-        firstName: fn,
-        lastName:  ln,
-        dob:       DateFormat('yyyy-MM-dd').format(_dob!),
-      );
+      final isOnline = await _sync.isOnline();
+      bool exists = false;
+      if (isOnline) {
+        final res  = await _api.checkDuplicate(firstName: fn, lastName: ln, dob: dob);
+        final data = res['data'] as Map<String, dynamic>? ?? {};
+        exists = data['has_duplicate'] == true || data['has_duplicate'] == 1;
+      } else {
+        exists = await _local.localDuplicateExists(fn, ln, dob);
+      }
       if (!mounted) return;
-      final data = res['data'] as Map<String, dynamic>? ?? {};
-      final exists = data['has_duplicate'] == true || data['has_duplicate'] == 1;
       setState(() => _duplicateWarning = exists
           ? 'A beneficiary with the same name and date of birth may already exist.'
           : null);
@@ -268,6 +274,14 @@ class _BeneficiaryFormScreenState extends State<BeneficiaryFormScreen> {
             await _local.updateBeneficiary(widget.existing!.id, data);
             _showSuccess('Beneficiary updated');
           } else {
+            final dob = DateFormat('yyyy-MM-dd').format(_dob!);
+            final isDup = await _local.localDuplicateExists(
+                data['first_name'] as String, data['last_name'] as String, dob);
+            if (isDup) {
+              _showError('A beneficiary with the same name and date of birth already exists.');
+              setState(() => _saving = false);
+              return;
+            }
             final localId = const Uuid().v4();
             final now     = DateTime.now().toIso8601String();
             await _local.insertOfflineBeneficiary({
@@ -292,6 +306,14 @@ class _BeneficiaryFormScreenState extends State<BeneficiaryFormScreen> {
             await _local.updateBeneficiary(widget.existing!.id, data);
             _showSuccess('Saved locally (will sync when reconnected)');
           } else {
+            final dob = DateFormat('yyyy-MM-dd').format(_dob!);
+            final isDup = await _local.localDuplicateExists(
+                data['first_name'] as String, data['last_name'] as String, dob);
+            if (isDup) {
+              _showError('A beneficiary with the same name and date of birth already exists.');
+              setState(() => _saving = false);
+              return;
+            }
             final localId = const Uuid().v4();
             final now     = DateTime.now().toIso8601String();
             await _local.insertOfflineBeneficiary({
@@ -389,9 +411,9 @@ class _BeneficiaryFormScreenState extends State<BeneficiaryFormScreen> {
               title: 'Personal Information',
               icon:  Icons.person_outline_rounded,
               children: [
-                _buildField(_lastNameCtrl,   'Last Name',  required: true),
-                _buildField(_firstNameCtrl,  'First Name', required: true),
-                _buildField(_middleNameCtrl, 'Middle Name'),
+                _buildField(_lastNameCtrl,   'Last Name',  required: true, nameOnly: true),
+                _buildField(_firstNameCtrl,  'First Name', required: true, nameOnly: true),
+                _buildField(_middleNameCtrl, 'Middle Name', nameOnly: true),
                 _buildField(_suffixCtrl,     'Suffix (Jr., Sr., III)'),
                 _buildField(_placeOfBirthCtrl, 'Place of Birth'),
 
@@ -542,9 +564,9 @@ class _BeneficiaryFormScreenState extends State<BeneficiaryFormScreen> {
               title: 'Family Information',
               icon:  Icons.family_restroom_rounded,
               children: [
-                _buildField(_motherCtrl,      "Mother's Full Name", required: true),
-                _buildField(_fatherCtrl,      "Father's Full Name"),
-                _buildField(_guardianNameCtrl, 'Guardian Name'),
+                _buildField(_motherCtrl,      "Mother's Full Name", required: true, nameOnly: true),
+                _buildField(_fatherCtrl,      "Father's Full Name", nameOnly: true),
+                _buildField(_guardianNameCtrl, 'Guardian Name', nameOnly: true),
                 _buildField(_guardianRelCtrl,  'Guardian Relationship'),
                 _buildField(_contactCtrl, 'Contact Number',
                     keyboardType: TextInputType.phone),
@@ -697,6 +719,7 @@ class _BeneficiaryFormScreenState extends State<BeneficiaryFormScreen> {
     bool required           = false,
     TextInputType? keyboardType,
     int maxLines            = 1,
+    bool nameOnly = false,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -705,6 +728,9 @@ class _BeneficiaryFormScreenState extends State<BeneficiaryFormScreen> {
         keyboardType: keyboardType,
         maxLines:    maxLines,
         textCapitalization: TextCapitalization.words,
+        inputFormatters: nameOnly
+            ? [FilteringTextInputFormatter.allow(RegExp(r"[A-Za-zÑñ\s'\-\.]"))]
+            : null,
         decoration: InputDecoration(
           label: Text.rich(TextSpan(
             text: label,

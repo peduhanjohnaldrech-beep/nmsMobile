@@ -60,7 +60,8 @@ class _AssessmentFormScreenState extends State<AssessmentFormScreen> {
           items = rows.map((r) => BeneficiaryModel.fromJson(r)).toList();
         }
       } else {
-        final rows = await _local.getBeneficiaries(barangay: brgy, perPage: 999);
+        final rows = await _local.getBeneficiaries(
+            barangay: brgy, perPage: 999, noAssessmentYear: DateTime.now().year);
         items = rows.map((r) => BeneficiaryModel.fromJson(r)).toList();
       }
 
