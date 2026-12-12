@@ -1366,7 +1366,11 @@ class _MnsRecordModalState extends State<_MnsRecordModal> {
         final dob = DateTime.tryParse(b['date_of_birth'].toString());
         if (dob != null) {
           final months = (DateTime.now().year - dob.year) * 12 + (DateTime.now().month - dob.month);
-          _ageGroup = months <= 11 ? '6-11 months' : '12-23 months';
+          _ageGroup = months < 12 ? '6-11 months' : '12-23 months';
+          if (widget.type == 'vitamina') {
+            _dosageIu     = months <= 11 ? '100000' : '200000';
+            _capsuleColor = months <= 11 ? 'Blue'   : 'Red';
+          }
         }
       }
     }

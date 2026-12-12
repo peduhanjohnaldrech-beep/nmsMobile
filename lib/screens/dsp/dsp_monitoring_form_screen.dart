@@ -87,9 +87,7 @@ class _DspMonitoringFormScreenState extends State<DspMonitoringFormScreen> {
       'sex':             _selected!['sex'],
       'monitoring_date': DateFormat('yyyy-MM-dd').format(DateTime.now()),
       'weight_kg':       double.tryParse(_weightCtrl.text.trim()),
-      'height_cm':       _heightCtrl.text.trim().isNotEmpty
-                             ? double.tryParse(_heightCtrl.text.trim())
-                             : null,
+      'height_cm':       double.tryParse(_heightCtrl.text.trim()),
       'muac_cm':         double.tryParse(_muacCtrl.text.trim()),
       'monitored_by':    user?.fullName,
       if (_remarksCtrl.text.trim().isNotEmpty)
@@ -186,7 +184,7 @@ class _DspMonitoringFormScreenState extends State<DspMonitoringFormScreen> {
                   icon: Icons.monitor_weight_outlined, required: true, hint: 'e.g. 10.5'),
               const SizedBox(height: 12),
               _MeasurementField(ctrl: _heightCtrl, label: 'Height', unit: 'cm',
-                  icon: Icons.height_rounded, hint: 'e.g. 85.0', helper: 'Optional'),
+                  icon: Icons.height_rounded, required: true, hint: 'e.g. 85.0'),
               const SizedBox(height: 12),
               _MeasurementField(ctrl: _muacCtrl, label: 'MUAC', unit: 'cm',
                   icon: Icons.straighten_rounded, required: true, hint: 'e.g. 13.5',

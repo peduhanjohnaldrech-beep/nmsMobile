@@ -10,6 +10,7 @@ import '../../services/local_db_service.dart';
 import '../../services/sync_service.dart';
 import '../../widgets/info_card.dart';
 import '../../widgets/status_badge.dart';
+import '../beneficiaries/beneficiary_list_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -259,7 +260,9 @@ class HomeScreenState extends State<HomeScreen> {
                         value: _uwCount.toString(),
                         icon:  Icons.trending_down_rounded,
                         color: Colors.orange,
-                        onTap: () => Navigator.pushNamed(context, '/beneficiaries'),
+                        onTap: () => Navigator.push(context, MaterialPageRoute(
+                          builder: (_) => const BeneficiaryListScreen(initialFilter: 'UW'),
+                        )),
                       ),
                       const SizedBox(width: 8),
                       _MiniStatCard(

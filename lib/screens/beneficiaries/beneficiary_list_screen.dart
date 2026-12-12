@@ -10,7 +10,8 @@ import '../../widgets/status_badge.dart';
 import 'beneficiary_detail_screen.dart';
 
 class BeneficiaryListScreen extends StatefulWidget {
-  const BeneficiaryListScreen({super.key});
+  final String initialFilter;
+  const BeneficiaryListScreen({super.key, this.initialFilter = 'All'});
 
   @override
   State<BeneficiaryListScreen> createState() => _BeneficiaryListScreenState();
@@ -26,7 +27,7 @@ class _BeneficiaryListScreenState extends State<BeneficiaryListScreen> {
   List<BeneficiaryModel> _items   = [];
   bool    _loading      = true;
   String  _search       = '';
-  String  _statusFilter = 'All';
+  late String _statusFilter;
   String  _purokFilter  = '';
   List<String> _puroks  = [];
   int     _page         = 1;
@@ -39,6 +40,7 @@ class _BeneficiaryListScreenState extends State<BeneficiaryListScreen> {
   @override
   void initState() {
     super.initState();
+    _statusFilter = widget.initialFilter;
     _scrollCtrl.addListener(_onScroll);
     _loadPuroks();
     _syncThenLoad();

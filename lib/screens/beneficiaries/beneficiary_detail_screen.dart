@@ -42,19 +42,28 @@ class _BeneficiaryDetailScreenState extends State<BeneficiaryDetailScreen> {
     setState(() => _loading = true);
     try {
       List<AssessmentModel> items = [];
-      if (kIsWeb) {
-        final result = await _api.getAssessments(beneficiaryId: _bene.id);
-        if (result['success'] == true) {
-          final data = result['data'] as Map<String, dynamic>;
-          final rows = List<Map<String, dynamic>>.from(data['assessments'] ?? []);
-          items = rows.map((r) => AssessmentModel.fromJson(r)).toList();
-        }
-      } else {
+      // Always try the API first so midwives and other roles see server data.
+      final result = await _api.getAssessments(beneficiaryId: _bene.id);
+      if (result['success'] == true) {
+        final data = result['data'] as Map<String, dynamic>;
+        final rows = List<Map<String, dynamic>>.from(data['assessments'] ?? []);
+        items = rows.map((r) => AssessmentModel.fromJson(r)).toList();
+      } else if (!kIsWeb) {
+        // Fallback to local SQLite when offline.
         final rows = await _local.getAssessmentsByBeneficiary(_bene.id);
         items = rows.map((r) => AssessmentModel.fromJson(r)).toList();
       }
       if (mounted) setState(() { _assessments = items; _loading = false; });
     } catch (e) {
+      // Offline fallback.
+      if (!kIsWeb) {
+        try {
+          final rows = await _local.getAssessmentsByBeneficiary(_bene.id);
+          final items = rows.map((r) => AssessmentModel.fromJson(r)).toList();
+          if (mounted) setState(() { _assessments = items; _loading = false; });
+          return;
+        } catch (_) {}
+      }
       if (mounted) setState(() => _loading = false);
     }
   }

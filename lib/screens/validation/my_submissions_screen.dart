@@ -14,7 +14,6 @@ class _State extends State<MySubmissionsScreen> with SingleTickerProviderStateMi
   final _api = ApiService();
   late TabController _tabs;
 
-  List<dynamic> _assessments    = [];
   List<dynamic> _beneficiaries  = [];
   List<dynamic> _dspMonitoring  = [];
   bool _loading = true;
@@ -23,7 +22,7 @@ class _State extends State<MySubmissionsScreen> with SingleTickerProviderStateMi
   @override
   void initState() {
     super.initState();
-    _tabs = TabController(length: 3, vsync: this);
+    _tabs = TabController(length: 2, vsync: this);
     _load();
   }
 
@@ -34,15 +33,13 @@ class _State extends State<MySubmissionsScreen> with SingleTickerProviderStateMi
     setState(() { _loading = true; _error = null; });
     try {
       final results = await Future.wait([
-        widget.viewAll ? _api.getAllAreaSubmissions() : _api.getMySubmissions(),
         widget.viewAll ? _api.getAllAreaBeneficiarySubmissions() : _api.getMyBeneficiarySubmissions(),
         _api.getMyDspMonitoring(),
       ]);
       if (!mounted) return;
       setState(() {
-        _assessments   = results[0]['data']?['assessments']   ?? [];
-        _beneficiaries = results[1]['data']?['beneficiaries'] ?? [];
-        _dspMonitoring = results[2]['data']?['records']       ?? [];
+        _beneficiaries = results[0]['data']?['beneficiaries'] ?? [];
+        _dspMonitoring = results[1]['data']?['records']       ?? [];
         _loading = false;
       });
     } catch (e) {
@@ -55,10 +52,9 @@ class _State extends State<MySubmissionsScreen> with SingleTickerProviderStateMi
 
   @override
   Widget build(BuildContext context) {
-    final aPending   = _byStatus(_assessments,   'pending').length;
     final bPending   = _byStatus(_beneficiaries, 'pending').length;
     final dPending   = _byStatus(_dspMonitoring, 'pending').length;
-    final totalBadge = aPending + bPending + dPending;
+    final totalBadge = bPending + dPending;
 
     return Scaffold(
       appBar: AppBar(
@@ -81,7 +77,6 @@ class _State extends State<MySubmissionsScreen> with SingleTickerProviderStateMi
           indicatorColor: Colors.white,
           indicatorWeight: 3,
           tabs: [
-            Tab(text: 'Assessments (${_assessments.length})'),
             Tab(text: 'Beneficiaries (${_beneficiaries.length})'),
             Tab(text: 'DSP Follow-ups (${_dspMonitoring.length})'),
           ],
@@ -110,11 +105,6 @@ class _State extends State<MySubmissionsScreen> with SingleTickerProviderStateMi
               : RefreshIndicator(
                   onRefresh: _load,
                   child: TabBarView(controller: _tabs, children: [
-                    _AssessmentSubmissions(
-                      items:    _assessments,
-                      byStatus: _byStatus,
-                      onReload: _load,
-                    ),
                     _BeneficiarySubmissions(
                       items:    _beneficiaries,
                       byStatus: _byStatus,
